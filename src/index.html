@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src blob:; style-src 'self'; worker-src blob:">
+  <title>Work Mate</title>
+  <link rel="stylesheet" href="./viewer.css">
+  <script type="module" src="./viewer.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" focusable="false" class="look-defs"><filter id="look-warmth" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feComponentTransfer><feFuncR id="warm-red" type="linear" slope="1"/><feFuncB id="warm-blue" type="linear" slope="1"/></feComponentTransfer></filter></svg>
+  <main id="shell">
+    <div id="stage" role="group" tabindex="0" data-i18n-attrs="aria-label" aria-label="Avatar. Arrow keys move this window, Shift makes bigger steps, Enter gives a headpat."></div>
+    <header class="handle"><span class="title"><i class="dot"></i>Work Mate</span><input id="zoom" data-i18n-attrs="title aria-label" type="range" min="0.4" max="2.5" step="0.05" value="1" title="Size (scroll over the character, double-click to reset)" aria-label="Size"><span class="actions">
+      <button id="library-toggle" data-i18n-attrs="title aria-label" class="icon" title="Model library" aria-label="Model library" aria-expanded="false"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg></button>
+      <button id="look-toggle" data-i18n-attrs="title aria-label" class="icon" title="Look: lighting and colour" aria-label="Look: lighting and colour" aria-expanded="false"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg></button>
+      <button id="reminders-toggle" data-i18n-attrs="title aria-label" class="icon" title="Timers and alarms" aria-label="Timers and alarms" aria-expanded="false"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8.5" r="5.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M8 5.6v3.2l2 1.2M6 1.6h4"/></svg></button>
+      <button id="add" data-i18n-attrs="title aria-label" class="icon" title="Add another character" aria-label="Add another character"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M8 3v10M3 8h10"/></svg></button>
+      <button id="quit" data-i18n-attrs="title aria-label" class="icon" title="Close this character" aria-label="Close this character"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    </span></header>
+    <section id="welcome">
+      <div class="badge" aria-hidden="true"></div>
+      <h1 data-i18n>Choose an avatar</h1>
+      <p>Live2D &middot; VRM &middot; glTF &middot; Images &middot; WebM</p>
+      <button id="welcome-open" class="primary" data-i18n>Open avatar</button>
+      <p class="hint" data-i18n>or drop a file here</p>
+      <p id="version" class="version"></p>
+    </section>
+    <section id="missing" role="dialog" aria-labelledby="missing-title" aria-describedby="missing-detail" hidden>
+      <h2 id="missing-title">Can’t find this model</h2>
+      <p id="missing-detail"></p>
+      <p id="missing-note" role="status"></p>
+      <div class="missing-buttons">
+        <button id="missing-find" type="button" class="primary" data-i18n>Find in a folder…</button>
+        <button id="missing-forget" type="button" class="danger" data-i18n data-i18n-attrs="title" title="Forgets the entry. The file is not touched.">Remove from library</button>
+        <button id="missing-close" type="button" data-i18n>Not now</button>
+      </div>
+    </section>
+    <section id="library" data-i18n-attrs="aria-label" aria-label="Model library" hidden>
+      <div class="library-head"><strong data-i18n>Library</strong><span id="library-count"></span><button id="library-gallery" type="button" data-i18n data-i18n-attrs="title" title="Portraits of every model, to drag onto your desktop">Gallery</button></div>
+      <ul id="library-list"></ul>
+      <p id="library-empty" data-i18n hidden>Models you open appear here.</p>
+      <div class="library-foot">
+        <button id="library-all" data-i18n>Select all</button>
+        <button id="library-remove" class="danger" data-i18n disabled>Remove from list</button>
+        <button id="library-close" data-i18n>Close</button>
+      </div>
+      <p class="library-note" data-i18n>Removing only forgets the entry. Your files stay on disk.</p>
+    </section>
+    <section id="look" role="group" data-i18n-attrs="aria-label" aria-label="Look" hidden>
+      <div class="library-head"><strong data-i18n>Look</strong><button id="look-reset" type="button" data-i18n>Reset</button></div>
+      <div id="look-presets" class="presets" role="group" data-i18n-attrs="aria-label" aria-label="Presets"></div>
+      <label class="slider"><span data-i18n>Brightness</span><input id="look-brightness" type="range" min="0.5" max="1.5" step="0.01" value="1"><output id="look-brightness-out"></output></label>
+      <label class="slider"><span data-i18n>Contrast</span><input id="look-contrast" type="range" min="0.5" max="1.5" step="0.01" value="1"><output id="look-contrast-out"></output></label>
+      <label class="slider"><span data-i18n>Vibrance</span><input id="look-vibrance" type="range" min="0" max="2" step="0.01" value="1"><output id="look-vibrance-out"></output></label>
+      <label class="slider"><span data-i18n>Warmth</span><input id="look-warmth" type="range" min="-1" max="1" step="0.01" value="0"><output id="look-warmth-out"></output></label>
+      <div class="library-foot"><button id="look-close" type="button" data-i18n>Close</button></div>
+    </section>
+    <section id="reminders" data-i18n-attrs="aria-label" aria-label="Timers and alarms" hidden>
+      <div class="library-head"><strong data-i18n>Timers &amp; alarms</strong><span id="reminders-count"></span></div>
+      <form id="timer-form" class="row">
+        <label class="field"><span data-i18n>Timer</span><input id="timer-minutes" data-i18n-attrs="aria-label" type="number" min="1" max="1499" value="10" inputmode="numeric" aria-label="Timer minutes"><span class="unit" data-i18n>min</span></label>
+        <input id="timer-message" data-i18n-attrs="placeholder aria-label" type="text" maxlength="80" placeholder="Note" aria-label="Timer message">
+        <button class="primary" type="submit" data-i18n>Start</button>
+      </form>
+      <form id="alarm-form" class="row">
+        <label class="field"><span data-i18n>Alarm</span><input id="alarm-time" data-i18n-attrs="aria-label" type="time" value="08:00" aria-label="Alarm time"></label>
+        <input id="alarm-message" data-i18n-attrs="placeholder aria-label" type="text" maxlength="80" placeholder="Note" aria-label="Alarm message">
+        <button class="primary" type="submit" data-i18n>Add</button>
+        <div id="alarm-days" class="days" role="group" data-i18n-attrs="aria-label" aria-label="Repeat on"></div>
+        <label class="once"><input id="alarm-once" type="checkbox"> <span data-i18n>Ring once, then remove</span></label>
+      </form>
+      <ul id="reminders-list"></ul>
+      <p id="reminders-empty" data-i18n hidden>No timers or alarms set.</p>
+      <p id="reminders-error" role="alert" hidden></p>
+      <div class="library-foot"><button id="reminders-close" data-i18n>Close</button></div>
+    </section>
+    <div id="bubble" role="status" aria-live="polite" hidden><img id="bubble-badge" src="work-mate.png" alt="" width="28" height="28" hidden><span id="bubble-text"></span><button id="bubble-action" type="button" hidden></button></div>
+    <div id="hearts" aria-hidden="true"></div>
+    <div class="controls">
+      <p id="status" role="status" hidden></p>
+      <div id="core-actions">
+        <button id="get-core" type="button" data-i18n data-i18n-attrs="title" title="Opens the Cubism SDK for Web page on live2d.com in your browser" hidden>Get Cubism Core</button>
+        <button id="install-core" type="button" data-i18n hidden>Select Cubism Core</button>
+      </div>
+      <div class="pickers">
+        <label class="animation-control" hidden><span class="sr-only" data-i18n>Animation</span><select id="animation" data-i18n-attrs="title" title="Animation"></select></label>
+        <label class="expression-control" hidden><span class="sr-only" data-i18n>Expression</span><select id="expression" data-i18n-attrs="title" title="Expression"></select></label>
+      </div>
+      <div class="toolbar">
+        <button id="open" data-i18n>Open</button>
+        <label><span class="sr-only" data-i18n>Frame rate</span><select id="fps">
+          <option value="15">15 FPS</option>
+          <option value="24">24 FPS</option>
+          <option value="30">30 FPS</option>
+        </select></label>
+        <button id="motion" aria-pressed="true" data-i18n>Motion</button>
+        <button id="pass" data-i18n data-i18n-attrs="title" title="Enable click-through">Pass clicks</button>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

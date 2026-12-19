@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' data:; style-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Work Mate</title>
+  <link rel="stylesheet" href="./panel.css">
+  <script type="module" src="./panel.js"></script>
+</head>
+<body>
+  <header>
+    <img src="./work-mate.png" alt="" width="36" height="36">
+    <div id="who"><h1 data-i18n>Work Mate</h1><p id="level"></p></div>
+  </header>
+  <nav role="tablist" data-i18n-attrs="aria-label" aria-label="Work Mate sections">
+    <button role="tab" id="tab-timer" aria-controls="page-timer" data-i18n>Timer</button>
+    <button role="tab" id="tab-todo" aria-controls="page-todo" data-i18n>To-do</button>
+    <button role="tab" id="tab-stats" aria-controls="page-stats" data-i18n>Stats</button>
+    <button role="tab" id="tab-connect" aria-controls="page-connect" data-i18n>Connect</button>
+    <button role="tab" id="tab-settings" aria-controls="page-settings" data-i18n>Settings</button>
+  </nav>
+  <main>
+    <section id="page-timer" role="tabpanel" aria-labelledby="tab-timer" hidden>
+      <div id="tour" class="card" hidden></div>
+      <div id="ring-wrap">
+        <svg id="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle id="arc" cx="60" cy="60" r="52"/></svg>
+        <div id="clock"><strong id="time">25:00</strong><span id="phase"></span></div>
+      </div>
+      <div id="lengths" role="group" data-i18n-attrs="aria-label" aria-label="Session length"></div>
+      <div class="row">
+        <button id="start" type="button" class="primary" data-i18n>Start focus</button>
+        <button id="skip" type="button" data-i18n hidden>Finish now</button>
+        <button id="stop" type="button" data-i18n hidden>Stop</button>
+      </div>
+      <label class="field"><span data-i18n>Quiet mode (a meeting)</span>
+        <select id="quiet"></select></label>
+      <p class="note" data-i18n>While a focus session or quiet mode is on, Work Mate keeps its other comments to itself.</p>
+    </section>
+    <section id="page-todo" role="tabpanel" aria-labelledby="tab-todo" hidden>
+      <form id="plan-form" class="card">
+        <h2 data-i18n>Morning plan</h2>
+        <p class="note" data-i18n>Your top three for today. The first becomes today's goal if you have none yet.</p>
+        <label class="field"><span data-i18n>First</span><input id="plan1" type="text" maxlength="200" autocomplete="off"></label>
+        <label class="field"><span data-i18n>Second</span><input id="plan2" type="text" maxlength="200" autocomplete="off"></label>
+        <label class="field"><span data-i18n>Third</span><input id="plan3" type="text" maxlength="200" autocomplete="off"></label>
+        <button type="submit" data-i18n>Save plan</button>
+      </form>
+      <form id="goal-form" class="row">
+        <label class="field grow"><span data-i18n>Today's goal</span>
+          <input id="goal" type="text" maxlength="200" autocomplete="off" data-i18n-attrs="placeholder" placeholder="The one thing to get done today"></label>
+        <button type="submit" data-i18n>Set goal</button>
+      </form>
+      <p id="goal-line" hidden><label><input type="checkbox" id="goal-done"> <span id="goal-text"></span></label></p>
+      <form id="task-form" class="row">
+        <label class="field grow"><span data-i18n>Add a task</span>
+          <input id="task" type="text" maxlength="200" autocomplete="off" data-i18n-attrs="placeholder" placeholder="For example: reply to the client"></label>
+        <button type="submit" data-i18n>Add</button>
+      </form>
+      <ul id="tasks"></ul>
+      <p id="tasks-empty" class="note" data-i18n hidden>No tasks yet. Add the first one above.</p>
+      <button id="clear-done" type="button" data-i18n>Clear finished tasks</button>
+    </section>
+    <section id="page-stats" role="tabpanel" aria-labelledby="tab-stats" hidden>
+      <dl id="numbers"></dl>
+      <h2 data-i18n>Last 7 days</h2>
+      <div id="bars" role="img" data-i18n-attrs="aria-label" aria-label="Focused minutes per day, last 7 days"></div>
+      <p id="best" class="note"></p>
+      <p id="week-goal" class="note" hidden></p>
+    </section>
+    <section id="page-connect" role="tabpanel" aria-labelledby="tab-connect" hidden>
+      <p class="note" data-i18n>Work Mate works fully offline. Connect an AI service only if you want AI-written lines, spoken voices or the Ask box. Your key is stored encrypted by Windows and never shown again.</p>
+      <p id="encryption" class="warn" role="alert" data-i18n hidden>This computer cannot encrypt keys, so keys cannot be saved.</p>
+      <div id="connectors"></div>
+      <h2 data-i18n>Ask Work Mate</h2>
+      <form id="ask-form" class="card">
+        <label class="field"><span data-i18n>What should Work Mate do?</span>
+          <select id="ask-mode"><option value="answer" data-i18n>Answer a question</option><option value="summarize" data-i18n>Summarize text I paste</option><option value="reply" data-i18n>Draft a reply to a message</option></select></label>
+        <label class="field grow"><span data-i18n>Question or text</span><textarea id="ask" rows="3" maxlength="3000"></textarea></label>
+        <button type="submit" data-i18n>Ask</button>
+      </form>
+      <p id="answer" role="status" aria-live="polite"></p>
+      <h2 data-i18n>Other apps</h2>
+      <p class="note" data-i18n>Frostcap and Tempo can be linked once they are installed.</p>
+      <div id="apps"></div>
+    </section>
+    <section id="page-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+      <div id="settings"></div>
+    </section>
+  </main>
+  <p id="status" role="status" aria-live="polite"></p>
+</body>
+</html>

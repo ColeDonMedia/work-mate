@@ -1,0 +1,142 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI Variable", system-ui, sans-serif;
+  color: #eaf6ee;
+  --background: #0f1a17;
+  --panel: rgba(15, 26, 23, .82);
+  --line: rgba(159, 226, 187, .2);
+  --line-strong: rgba(159, 226, 187, .55);
+  --accent: #9fe2bb;
+  --danger: #f2a0a0;
+  --muted: #86a090;
+  --tile: 96px;
+  --round: 22px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+body {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  background: radial-gradient(ellipse at 80% 0, #25423a 0, transparent 55%), linear-gradient(160deg, #162621, var(--background));
+  font-size: 13px;
+}
+
+/* The portrait itself, in the gallery and on the picture that follows the cursor. */
+.portrait {
+  width: var(--tile); height: var(--tile);
+  border-radius: var(--round);
+  overflow: hidden;
+  display: grid; place-items: center;
+  background: linear-gradient(145deg, #223a31, #182822);
+  border: 1px solid var(--line);
+  color: #a9c4b5;
+  font-size: 34px; font-weight: 650;
+}
+.portrait img { width: 100%; height: 100%; display: block; object-fit: cover; -webkit-user-drag: none; user-select: none; }
+body.ghost { background: transparent; }
+body.ghost .portrait { width: 96px; height: 96px; opacity: .92; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); border-color: var(--line-strong); }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px; padding: 14px 16px 8px; }
+h1 { margin: 0 auto 0 0; font-size: 16px; font-weight: 650; letter-spacing: .01em; white-space: nowrap; }
+#sort-label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+#sort { height: 32px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: inherit; font: 600 12px "Segoe UI Variable", system-ui, sans-serif; padding: 0 8px; }
+#count { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
+button, input {
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: inherit;
+  font: 600 12px "Segoe UI Variable", system-ui, sans-serif;
+  transition: border-color .15s, background .15s;
+}
+button { padding: 0 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--line-strong); background: rgba(35, 58, 49, .9); }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { opacity: .4; cursor: default; }
+button.primary:not(:disabled) { color: var(--background); background: var(--accent); border-color: var(--accent); }
+button.primary:hover:not(:disabled) { background: #b4eccb; }
+button.danger:not(:disabled) { color: var(--danger); }
+button:focus-visible, input:focus-visible, select:focus-visible, #grid li:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input { flex: 0 1 220px; min-width: 120px; padding: 0 10px; font-weight: 500; border-color: var(--line-strong); }
+input::placeholder { color: var(--muted); }
+input:hover { border-color: var(--accent); }
+
+#notes { padding: 0 16px; display: grid; gap: 4px; }
+#notes p { margin: 0; min-height: 0; font-size: 12px; color: #a9c4b5; line-height: 1.4; }
+#status-row { display: flex; align-items: center; gap: 8px; }
+#status-row #status { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+#cancel-unpack { flex: none; height: 28px; }
+#cancel-unpack[hidden] { display: none; }
+#status:empty { height: 0; overflow: hidden; } /* stays in the page so a screen reader hears the first message */
+#notes #status { color: #cfe9d9; font-variant-numeric: tabular-nums; }
+#missing-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; border: 1px solid rgba(242, 160, 160, .35); border-radius: 12px; background: rgba(242, 160, 160, .07); }
+#missing-row[hidden] { display: none; }
+#notes #missing-text { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; color: #f3d3d3; }
+#missing-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+#missing-actions button { height: 28px; }
+#progress { width: 100%; height: 6px; accent-color: var(--accent); margin: 2px 0 4px; }
+
+main { position: relative; min-height: 0; padding: 4px 6px 0 10px; }
+#grid {
+  margin: 0; padding: 8px 6px 14px; list-style: none;
+  height: 100%; overflow-y: auto; overflow-x: hidden;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); justify-items: center; align-content: start;
+  gap: 14px 6px;
+  scrollbar-color: rgba(159, 226, 187, .35) transparent;
+}
+#grid li {
+  width: 112px; padding: 8px 4px 6px;
+  display: grid; justify-items: center; gap: 5px;
+  border-radius: 16px; border: 1px solid transparent;
+  cursor: grab; user-select: none;
+  content-visibility: auto; contain-intrinsic-size: 112px 150px;
+}
+#grid li:hover { background: rgba(159, 226, 187, .07); }
+#grid li[aria-selected="true"] { background: rgba(159, 226, 187, .14); border-color: var(--line-strong); }
+#grid li.dragging { opacity: .5; }
+#grid li.favorite .name::before { content: '\2605 '; color: #f3c969; }
+#grid li.missing { cursor: default; }
+#grid li.missing .portrait { opacity: .45; filter: grayscale(1); }
+.name { width: 100%; text-align: center; font-weight: 600; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kind { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #a9c4b5; }
+.missing .kind { color: var(--danger); }
+
+#empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; text-align: center; }
+#empty h2 { margin: 0; font-size: 15px; font-weight: 650; }
+#empty p { margin: 0; max-width: 320px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+#empty button { margin-top: 6px; }
+
+footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 16px 14px; border-top: 1px solid var(--line); background: rgba(10, 18, 15, .5); }
+#tip { margin: 0; flex: 1 1 240px; font-size: 12px; color: var(--muted); line-height: 1.4; }
+#actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+#drop { position: fixed; inset: 10px; z-index: 10; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 18px; background: rgba(15, 26, 23, .9); pointer-events: none; }
+#drop p { margin: 0; font-size: 15px; font-weight: 650; color: var(--accent); }
+#pick { width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; border: 1px solid var(--line-strong); border-radius: 16px; background: #14221d; color: inherit; padding: 18px; }
+#pick::backdrop { background: rgba(0, 0, 0, .6); }
+#pick h2 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
+#pick p { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+#pick-rows { display: grid; gap: 8px; }
+#pick-rows label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 8px; font-size: 12.5px; }
+#pick-rows select { height: 32px; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: inherit; font: 600 12px "Segoe UI Variable", system-ui, sans-serif; padding: 0 8px; }
+#pick-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 14px; }
+[hidden] { display: none !important; }
+
+/* Windows high contrast replaces every background, so the selected tile (shown only by a tint) would look like the rest;
+   give it a solid system-colour border and keep the other edges visible. */
+@media (forced-colors: active) {
+  #grid li[aria-selected="true"] { border: 2px solid Highlight; }
+  #grid li { border: 2px solid transparent; }
+  .portrait, button, input, select, footer, #missing-row, #pick, #pick-rows select { border-color: CanvasText; }
+  button:focus-visible, input:focus-visible, select:focus-visible, #grid li:focus-visible { outline-color: Highlight; }
+  #drop { border-color: Highlight; background: Canvas; }
+}
+@media (prefers-contrast: more) {
+  :root { --line: rgba(159, 226, 187, .6); --line-strong: #9fe2bb; --muted: #b9d1c3; }
+  #notes p, .kind, .name, #tip { color: #eaf6ee; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

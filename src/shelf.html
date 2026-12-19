@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' data:; style-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avatar gallery</title>
+  <link rel="stylesheet" href="./shelf.css">
+  <script type="module" src="./shelf.js"></script>
+</head>
+<body>
+  <header>
+    <h1><span data-i18n>Avatar gallery</span> <span id="count"></span></h1>
+    <input id="search" data-i18n-attrs="placeholder aria-label" type="search" placeholder="Search avatars" aria-label="Search avatars" autocomplete="off" spellcheck="false">
+    <label id="sort-label"><span data-i18n>Sort</span> <select id="sort"><option value="name" data-i18n>Name</option><option value="newest" data-i18n>Newest added</option></select></label>
+    <button id="add-folder" type="button" data-i18n>Add folder…</button>
+    <button id="previews" type="button" data-i18n hidden>Make previews</button>
+  </header>
+  <div id="notes">
+    <div id="status-row">
+      <p id="status" role="status" aria-live="polite"></p>
+      <button id="cancel-unpack" type="button" data-i18n hidden>Cancel unpacking</button>
+      <button id="undo-remove" type="button" data-i18n hidden>Undo remove</button>
+    </div>
+    <div id="missing-row" hidden>
+      <p id="missing-text"></p>
+      <div id="missing-actions">
+        <button id="missing-find" type="button" data-i18n>Find in a folder…</button>
+        <button id="missing-remove" type="button" data-i18n data-i18n-attrs="title" title="Forgets the entry. The file is not touched.">Remove from list</button>
+      </div>
+    </div>
+    <progress id="progress" max="1" value="0" data-i18n-attrs="aria-label" aria-label="Making previews" hidden></progress>
+    <p id="hint" data-i18n hidden>Live2D previews need the Cubism Core. Open any Live2D model in a character window once to set it up.</p>
+  </div>
+  <main>
+    <ul id="grid" role="listbox" data-i18n-attrs="aria-label" aria-label="Avatars" aria-multiselectable="true"></ul>
+    <section id="empty" hidden>
+      <h2 id="empty-title"></h2>
+      <p id="empty-text"></p>
+      <button id="empty-action" type="button"></button>
+    </section>
+  </main>
+  <footer>
+    <p id="tip" data-i18n>Drag a portrait onto your desktop, or select some and choose Add to desktop.</p>
+    <div id="actions">
+      <button id="select-all" type="button" data-i18n>Select all</button>
+      <button id="clear" type="button" data-i18n>Clear selection</button>
+      <button id="favorite" type="button" data-i18n data-i18n-attrs="title" title="Favourites stay at the top of the list. Press F on a portrait to do the same.">Favourite</button>
+      <button id="convert" type="button" data-i18n data-i18n-attrs="title" title="Turns a basic 3D model (FBX) with a human skeleton into a VRM avatar, with face shapes and bones set up. Your file is not changed." hidden>Make ready to use</button>
+      <button id="remove" type="button" data-i18n>Remove from list</button>
+      <button id="add" type="button" class="primary" data-i18n>Add to desktop</button>
+    </div>
+  </footer>
+  <dialog id="pick" aria-labelledby="pick-title">
+    <form method="dialog" id="pick-form">
+      <h2 id="pick-title" data-i18n>Which bone is which?</h2>
+      <p data-i18n>Some bones in this model have names we don’t recognise. Choose the matching bone for each one, then continue.</p>
+      <div id="pick-rows"></div>
+      <div id="pick-actions">
+        <button id="pick-cancel" type="button" data-i18n>Cancel</button>
+        <button id="pick-go" type="submit" class="primary" data-i18n>Continue</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="drop" hidden><p data-i18n>Drop folders or models to add them</p></div>
+</body>
+</html>

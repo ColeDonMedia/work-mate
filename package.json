@@ -1,0 +1,33 @@
+{
+  "name": "mate-lite",
+  "productName": "Work Mate",
+  "version": "0.2.4",
+  "description": "A lightweight desktop avatar viewer",
+  "private": true,
+  "license": "MIT",
+  "main": "src/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"test/*.test.cjs\"",
+    "start": "npm run build && electron .",
+    "package:win": "npm run build && node scripts/package.mjs --platform win32",
+    "package:win:single": "node scripts/make-single-exe.mjs",
+    "package:win:personal": "npm run build && node scripts/package.mjs --platform win32 --with-motions",
+    "package:linux": "npm run build && node scripts/package.mjs --platform linux"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.0",
+    "@pixi/unsafe-eval": "6.5.10",
+    "@pixiv/three-vrm": "3.5.5",
+    "@pixiv/three-vrm-animation": "3.5.5",
+    "electron": "45.4.1",
+    "esbuild": "0.27.4",
+    "pixi-live2d-display": "0.4.0",
+    "pixi.js": "6.5.10",
+    "three": "0.187.0"
+  },
+  "dependencies": {
+    "fflate": "0.8.3",
+    "node-unrar-js": "2.0.2"
+  }
+}
