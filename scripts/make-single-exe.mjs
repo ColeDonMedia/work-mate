@@ -36,6 +36,9 @@ const launcher = [
   'if not exist "%DEST%\\.complete" (',
   '  mkdir "%DEST%" 2>nul',
   `  "%SystemRoot%\\System32\\tar.exe" -xf "%~dp0WorkMate.zip" -C "%DEST%" --strip-components=1 || exit /b 1`,
+  // Electron refuses to start when the folder's inherited ACL names an app-container (packaged app) but not ALL APPLICATION
+  // PACKAGES, which some PCs have under %LOCALAPPDATA%. Granting that read access (S-1-15-2-1) to the unpacked copy fixes it.
+  '  "%SystemRoot%\\System32\\icacls.exe" "%DEST%" /grant "*S-1-15-2-1:(OI)(CI)RX" /T /Q >nul 2>&1',
   '  echo done> "%DEST%\\.complete"',
   ')',
   'start "" "%DEST%\\WorkMate.exe"',

@@ -150,7 +150,7 @@ Motion defaults to a 15 FPS cap, with 24 and 30 FPS options. Frame rate and moti
 Work Mate links to two other apps by Cole Don Media. Nothing goes over the internet; it only uses files on your computer.
 
 - **[Frostcap](https://github.com/ColeDonMedia/frostcap)** (screen recorder): Work Mate finds your recordings folder (`Videos\Frostcap`) and opens it from the panel.
-- **[Tempo](https://github.com/ColeDonMedia/tempo-time-tracker)** (time tracker): Work Mate reads Tempo's data file and shows how much time you tracked today. It only reads; it never changes your Tempo data.
+- **[Tempo](https://github.com/ColeDonMedia/tempo-time-tracker)** (time tracker): Work Mate reads Tempo's data file and shows how much time you tracked today. Reading never changes your Tempo data. On the Connect tab you can also pick a project and start or stop Tempo's timer from Work Mate. That needs a Tempo build with the timer tools and Tempo's "AI changes" switch on; the timer tools are not in the released Tempo 2.9.37 yet.
 - Work Mate also writes a small `work-mate-status.json` file that other programs can read.
 
 Checked against Frostcap 0.3.1 and Tempo 2.9.37 (the released downloads). Tempo's own demo data gave 310 minutes tracked today, the same figure as adding up its sessions by hand, and Frostcap's recordings folder was found and opened. Open the **Connect** tab in the panel (under "Other apps") to use them.

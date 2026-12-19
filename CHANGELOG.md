@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased (Converter quality)
+- Connect tab: Work Mate can open Tempo and Frostcap, and start or stop a Tempo timer for a project you pick (works through Tempo's own AI program; needs a Tempo with the timer tools and "AI changes" on). What you are working on is also written to the status file.
+- Connect tab: Frostcap and Tempo each get a Download button ("Get the latest …" once installed) and a "View on GitHub" button. It fetches the newest installer from the app's own GitHub release, checks it against the release's SHA256SUMS.txt, saves it to Downloads and shows it in the folder. It never runs the installer, and a file that fails the check is not saved. Tested against the real releases (Frostcap 0.3.1, Tempo 2.9.37).
 - Make ready to use now also works on plain .glb / .gltf models that have a human skeleton, not only FBX. Checked on a real launch (test/e2e/convert-glb.mjs): a VRM with a humanoid and face shapes is written and added to the list; the button's visibility is not probe-tested.
 - Faces: Work Mate reactions (cheer, break, sleepy) now work on Live2D characters by matching words in the model's own face names, and 3D faces fade in and out instead of snapping, with a gentler face for calm moods.
 - 3D characters get three hand-written motions, Cheer, Stretch and Nod, in the animation list and in the random moves. They are built from maths on the bones, so they fit any VRM.

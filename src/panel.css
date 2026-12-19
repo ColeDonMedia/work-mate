@@ -63,3 +63,6 @@ dd { margin: 2px 0 0; font-size: 20px; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: no-preference) { #arc { transition: stroke-dashoffset .9s linear; } }
 @media (forced-colors: active) { nav button[aria-selected="true"] { border-color: Highlight; } #arc { stroke: Highlight; } .bar i { background: Highlight; } }
 #tour ul { list-style: disc; margin: 0; padding-inline-start: 18px; display: grid; gap: 4px; font-size: 13px; }
+.timerbox { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.timerbox h4 { margin: 0; font-size: 13px; }
+.timerbox .field { display: grid; gap: 4px; }

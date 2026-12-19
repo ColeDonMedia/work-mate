@@ -167,6 +167,23 @@ function providerCard(kind) {
         } })),
     ] : null)
 }
+// "What are you working on?" for Tempo: pick one of Tempo's own projects, then Start or Stop Tempo's real timer.
+// Tempo has the last word: if its "AI changes" switch is off, or it is an older version, its message is shown as it is.
+let tempoProjects = null, tempoPick = '', tempoTask = ''
+function trackBox() {
+  const run = async (action, extra, okText) => { const r = await call('app', 'tempo', action, extra); say(r.ok ? okText : t(r.error || 'That did not work.'), !r.ok); return r }
+  const title = el('h4', { text: t('Working on a project?') })
+  if (!tempoProjects) {
+    return el('div', { class: 'timerbox' }, title, el('p', { class: 'note', text: t('Tell Work Mate what you are working on and it starts Tempo\'s timer for you. Needs a recent Tempo with AI changes turned on.') }),
+      el('button', { type: 'button', text: t('Choose a project'), onclick: async () => { say(t('Asking Tempo…')); const r = await call('app', 'tempo', 'projects'); if (r.ok) { tempoProjects = r.projects; say(r.projects.length ? t('Pick a project, then press Start.') : t('Tempo has no projects yet.')); drawConnect() } else say(t(r.error || 'That did not work.'), true) } }))
+  }
+  const label = p => (p.client ? `${p.name} · ${p.client}` : p.name)
+  const pick = el('select', { 'aria-label': t('Project'), onchange: event => { tempoPick = event.target.value } }, el('option', { value: '', text: t('Pick a project…') }), ...tempoProjects.map(p => el('option', { value: p.id, selected: p.id === tempoPick, text: label(p) })))
+  const task = el('input', { type: 'text', maxlength: 200, 'aria-label': t('What are you doing? (optional)'), placeholder: t('What are you doing? (optional)'), value: tempoTask, oninput: event => { tempoTask = event.target.value } })
+  const start = el('button', { type: 'button', text: t('Start timer'), onclick: async () => { const p = tempoProjects.find(x => x.id === tempoPick); if (!p) return say(t('Pick a project first.'), true); await run('start', { id: p.id, name: p.name, task: tempoTask }, t('Timer started in Tempo.')) } })
+  const stop = el('button', { type: 'button', text: t('Stop timer'), onclick: () => run('stop', {}, t('Timer stopped and saved in Tempo.')) })
+  return el('div', { class: 'timerbox' }, title, el('label', { class: 'field' }, el('span', { text: t('Project') }), pick), el('label', { class: 'field' }, el('span', { text: t('What are you doing? (optional)') }), task), el('div', { class: 'row' }, start, stop))
+}
 function drawConnect() {
   if (editing) return // do not redraw over a field being typed in
   const c = state.connectors
@@ -177,7 +194,7 @@ function drawConnect() {
     el('p', { class: 'note', text: t('Privacy: only the short sentence being spoken, or your question, is sent to the service you choose. Window titles, keystrokes and screen contents are never read or sent. Nothing is sent unless you connect a service.') }))
   const apps = $('apps')
   apps.replaceChildren(...(state.apps ?? []).map(app => el('div', { class: 'card' }, el('h3', { text: app.name }), el('p', { class: 'note', text: t(app.note) }),
-    ...(app.actions ?? []).map(a => el('button', { type: 'button', text: t(a.label), onclick: async () => { const r = await call('app', app.id, a.id); say(r.ok ? (typeof r.text === 'number' ? t('Tempo tracked {n} min today.', { n: r.text }) : t('Done.')) : t(r.error || 'That did not work.'), !r.ok) } })))))
+    ...(app.actions ?? []).map(a => el('button', { type: 'button', text: t(a.label), onclick: async event => { const b = event.currentTarget; if (a.id === 'get') { b.disabled = true; say(t('Downloading…')) } const r = await call('app', app.id, a.id); b.disabled = false; say(r.ok ? (r.file ? t('Saved {name} to your Downloads folder. Open it to install.', { name: r.name }) : typeof r.text === 'number' ? t('Tempo tracked {n} min today.', { n: r.text }) : t('Done.')) : t(r.error || 'That did not work.'), !r.ok) } })), ...(app.track ? [trackBox()] : []))))
 }
 $('page-connect').addEventListener('focusin', event => { editing = event.target.matches('input, select') })
 $('page-connect').addEventListener('focusout', () => { editing = false })

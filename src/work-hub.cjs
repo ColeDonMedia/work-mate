@@ -338,7 +338,7 @@ function createHub(deps) {
       if (url) deps.openExternal(url)
       return { ok: !!url }
     },
-    app: async (name, args) => (deps.integrations ? deps.integrations.call(name, args) : { ok: false, error: 'Not available.' }),
+    app: async (name, action, extra) => (deps.integrations ? deps.integrations.call(name, action, extra) : { ok: false, error: 'Not available.' }),
   }
 
   return {
