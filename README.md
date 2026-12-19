@@ -145,6 +145,16 @@ English, Español, Français, Deutsch, Português (Brasil), Italiano, Nederlands
 
 Motion defaults to a 15 FPS cap, with 24 and 30 FPS options. Frame rate and motion are saved for each character. Turning **Motion** off pauses animation and continuous drawing. Static models render on load and resize. Images are decoded once into a still preview. Render buffers are capped at 768 pixels on either axis and 262,144 pixels total. The app loads the matching 2D or 3D renderer on demand, renders at 1× resolution, and releases GPU resources on avatar changes. The Electron runtime contributes the bulk of the download and has baseline memory overhead.
 
+## Works with Frostcap and Tempo
+
+Work Mate links to two other apps by Cole Don Media. Nothing goes over the internet; it only uses files on your computer.
+
+- **[Frostcap](https://github.com/ColeDonMedia/frostcap)** (screen recorder): Work Mate finds your recordings folder (`Videos\Frostcap`) and opens it from the panel.
+- **[Tempo](https://github.com/ColeDonMedia/tempo-time-tracker)** (time tracker): Work Mate reads Tempo's data file and shows how much time you tracked today. It only reads; it never changes your Tempo data.
+- Work Mate also writes a small `work-mate-status.json` file that other programs can read.
+
+Checked against Frostcap 0.3.1 and Tempo 2.9.37 (the released downloads). Tempo's own demo data gave 310 minutes tracked today, the same figure as adding up its sessions by hand, and Frostcap's recordings folder was found and opened. Open the **Connect** tab in the panel (under "Other apps") to use them.
+
 ## Build from source
 
 Use Node.js 24 and npm. From this directory, run `npm ci`, then `npm start`. Builds require network access to fetch dependencies and the Electron distribution. Live2D Cubism Core is supplied separately. Run `npm test` for the unit tests. The end-to-end probes in `test/e2e/` drive a built app over the Chrome DevTools protocol; they are not part of `npm test` (see `test/e2e/README.md`). `node scripts/make-icon.cjs` regenerates the app icon and tray image.
