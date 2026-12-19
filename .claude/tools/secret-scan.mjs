@@ -94,7 +94,7 @@ const DUMMY_PASSWORDS = /^(password|passwd|pass|secret|test|testing|admin|root|u
 // front-end code. Flagging them would teach people to ignore the guard.
 const PUBLIC_BY_DESIGN = /^["']?(pk_(live|test)_|sq0idp-|sandbox-sq0idb-)/;
 // Names that ARE a public key, by definition not secret: a Windows manifest's publicKeyToken (Microsoft's controls library),
-// publicKey, public_key. Only the whole name: NEXT_PUBLIC_API_SECRET or publicApiToken are still checked.
+// publicKey, public_key. Only the whole name: names that merely contain "public" (publicApiToken, for example) are still checked.
 const PUBLIC_KEY_NAME = /^public[_-]?key([_-]?token)?$/i;
 
 // Values that are obviously placeholders, not secrets.
