@@ -164,3 +164,7 @@ Add `-- --zip` (for example `npm run package:win -- --zip`) to also write the fo
 ## License and sharing a build
 
 Read [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) before you share a build. It lists what Work Mate includes and under which license, and every build carries it, with the license texts, next to the exe. Work Mate's own code is under the MIT license (`LICENSE`). RARLAB's UnRAR license text is included in `licenses/`.
+
+---
+
+<p align="center"><sub>Built by Cole at <a href="https://coledonmedia.com">Cole Don Media</a> with Claude Code</sub></p>
