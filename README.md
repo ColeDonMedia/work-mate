@@ -37,10 +37,6 @@
 - **Safe for games:** no input hooks of any kind, so it cannot trip anti-cheat.
 - **20 languages** and a glassmorphism look with solid mode, light and dark themes.
 
-## Demo video
-
-[Watch the demo](assets/demo/work-mate-demo.mp4) (MP4, 4.6 MB).
-
 ## Screenshots
 
 **Avatar gallery:** every character in one place; drag one onto your desktop.
