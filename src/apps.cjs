@@ -1,12 +1,13 @@
-// Links to the owner's other apps, Frostcap (screen recorder) and Tempo (time tracker). Neither has a URL scheme or a local
-// server, so this stays on files: Work Mate publishes a small status file they can read, can open Frostcap's recordings folder,
-// reads (never writes) Tempo's own data file to show today's tracked time, and can ask Tempo itself, through its MCP program, to start
-// or stop its timer. Nothing here sends anything over the internet except the checked installer download.
+// Links to the owner's other apps, Frostcap (screen recorder) and Tempo (time tracker). Neither has a URL scheme or a network
+// server, so this stays on files and programs on this PC: Work Mate publishes a small status file they can read, can open Frostcap's
+// recordings folder, reads (never writes) Tempo's own data file to show today's tracked time, and talks to each app's own MCP program
+// (Tempo's `--mcp`, Frostcap's `frostcap-mcp`) to start or stop the timer and, for the AI helper, to use their tools.
+// Nothing here sends anything over the internet except the checked installer download.
 const { join } = require('node:path')
 const { readFile, writeFile, rename, stat } = require('node:fs/promises')
 const { createHash } = require('node:crypto')
 const { T } = require('./i18n.cjs')
-const { callTool } = require('./mcp-client.cjs')
+const { callTool, openSession } = require('./mcp-client.cjs')
 
 const MAX_TEMPO_BYTES = 40 * 1024 * 1024
 const STATUS_EVERY_MS = 10000
@@ -20,7 +21,7 @@ const SOURCES = {
 
 // deps: env (process.env), userData, shell { openPath }, now(), fs (optional, for tests)
 function createApps(deps) {
-  const { env, userData, shell, now = Date.now, fetch = globalThis.fetch, callTool: mcpCall = callTool } = deps
+  const { env, userData, shell, now = Date.now, fetch = globalThis.fetch, callTool: mcpCall = callTool, openSession: mcpOpen = openSession } = deps
   const downloads = join(env.USERPROFILE ?? env.HOME ?? '', 'Downloads')
   const statusPath = join(userData, 'work-mate-status.json')
   const frostcapFolder = join(env.USERPROFILE ?? env.HOME ?? '', 'Videos', 'Frostcap')
@@ -29,6 +30,9 @@ function createApps(deps) {
   // Where each app's installer puts its program (current-user installs). The first one that exists is used.
   const tempoExes = [env.TEMPO_EXE, join(local, 'Programs', 'Tempo', 'Tempo.exe')].filter(Boolean)
   const frostcapExes = [join(local, 'Frostcap', 'Frostcap.exe'), join(local, 'Programs', 'Frostcap', 'Frostcap.exe'), join(local, 'Frostcap', 'frostcap.exe')]
+  // Frostcap 0.3.2 and newer has its MCP connector built into Frostcap.exe (`Frostcap.exe --mcp`, no window). Older versions only have
+  // the separate frostcap-mcp.exe, so that is used first when it exists: beside the app, in Downloads, or at the path in FROSTCAP_MCP_EXE.
+  const frostcapMcpExes = [env.FROSTCAP_MCP_EXE, join(local, 'Frostcap', 'frostcap-mcp.exe'), join(local, 'Programs', 'Frostcap', 'frostcap-mcp.exe'), join(downloads, 'frostcap-mcp.exe')].filter(Boolean)
   const firstExisting = async list => { for (const file of list) if (await exists(file)) return file; return '' }
   let lastWrite = 0
   let project = '' // what the person told Work Mate they are working on, shown in the status file
@@ -78,6 +82,24 @@ function createApps(deps) {
     return { ok: true, text: r.text, data: r.data }
   }
 
+  // The apps the AI helper may use: each one's MCP program, started on demand. Frostcap keeps its audio and window-title features
+  // off here whatever the person's own environment says: the helper never turns on listening to the microphone.
+  const OPEN_MS = 45000 // a cold first start of Tempo can take well over the usual 15 seconds
+  function mcpServers() {
+    const quiet = { ...env }
+    delete quiet.FROSTCAP_MCP_ALLOW_AUDIO
+    delete quiet.FROSTCAP_MCP_WINDOW_TITLES
+    return [
+      { id: 'tempo', name: 'Tempo', open: async () => { const exe = await firstExisting(tempoExes); return exe ? mcpOpen(exe, ['--mcp'], { env, timeoutMs: OPEN_MS }) : { ok: false, error: 'missing' } } },
+      { id: 'frostcap', name: 'Frostcap', open: async () => {
+        const standalone = await firstExisting(frostcapMcpExes)
+        if (standalone) return mcpOpen(standalone, [], { env: quiet, timeoutMs: OPEN_MS })
+        const app = await firstExisting(frostcapExes)
+        return app ? mcpOpen(app, ['--mcp'], { env: quiet, timeoutMs: OPEN_MS }) : { ok: false, error: 'missing' }
+      } },
+    ]
+  }
+
   // Downloads an app's newest installer from its GitHub release, checks it against the release's SHA256SUMS.txt, and saves it in
   // Downloads. It never runs the installer: the person opens it. A file that fails the check is not saved.
   async function getLatest(id) {
@@ -109,7 +131,7 @@ function createApps(deps) {
   }
 
   return {
-    publish, tempoToday, getLatest, askTempo,
+    publish, tempoToday, getLatest, askTempo, mcpServers,
     async state() {
       const frostcap = await exists(frostcapFolder), tempo = await exists(tempoFile)
       const tempoInstalled = !!(await firstExisting(tempoExes)), frostcapInstalled = !!(await firstExisting(frostcapExes))

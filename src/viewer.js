@@ -1150,9 +1150,9 @@ bubble.onclick = hideBubble
 const HAPPY_FACES = ['happy', 'relaxed', 'joy', 'fun']
 function react(duration = 2500, faces = HAPPY_FACES) {
   const names = avatar?.expressions ?? []
-  const calm = faces === CALM_FACES
+  const calm = faces === CALM_FACES, surprised = faces === SURPRISED_FACES
   // A model that has none of the standard names (most Live2D ones) is matched on the words in its own face names.
-  const face = faces.find(name => names.includes(name)) ?? pickExpression(calm ? 'calm' : 'happy', names)
+  const face = faces.find(name => names.includes(name)) ?? pickExpression(calm ? 'calm' : surprised ? 'surprised' : 'happy', names)
   if (!face) return
   const token = ++reactToken
   avatar.setExpression(face, calm ? 0.7 : 1) // calm moods show a gentler face
@@ -1561,6 +1561,9 @@ window.mate.onChimePreview(playChime)
 // Work Mate (see work-mate.cjs): only the character the main process picked as the speaker hears this. A bubble, a face and,
 // when you have been away, one of the character's own animations (the same ones as Random moves, whatever that is set to).
 const CALM_FACES = ['relaxed', 'sad', 'sorrow']
+const SURPRISED_FACES = ['surprised', 'surprise', 'shocked']
+// The face a spoken line asked for (its mood), or the usual one when it asked for none. 'neutral' keeps the current face.
+const moodFaces = (mood, usual) => mood === 'calm' ? CALM_FACES : mood === 'surprised' ? SURPRISED_FACES : usual
 const BREAK_KINDS = new Set(['break', 'water', 'stand', 'eyes'])
 
 // Work Mate's look: bubble text size, and a slightly dimmed picture while a focus timer runs or Do not disturb is on.
@@ -1600,7 +1603,7 @@ function celebrate() {
     setTimeout(() => piece.remove(), 2600)
   }
 }
-window.mate.onWorkMate(({ kind, text, voice, audio, audioType, theme, chime }) => {
+window.mate.onWorkMate(({ kind, text, voice, audio, audioType, theme, chime, mood }) => {
   bubble.dataset.theme = theme && theme !== 'night' ? theme : ''
   if (chime) import('./chime.mjs').then(m => m.playChime(chime / 100)).catch(() => {})
   if (kind === 'levelUp' || kind === 'streak' || kind === 'goalDone') { celebrate(); react(5000); if (!returnTimer) playMove() }
@@ -1609,20 +1612,21 @@ window.mate.onWorkMate(({ kind, text, voice, audio, audioType, theme, chime }) =
   const plan = kind === 'goalAsk' ? { label: t('Plan my day'), run: () => window.mate.openWorkPanel('todo') } : null
   say(text, kind === 'break' ? 20000 : 12000, plan, true)
   if (voice) { if (audio) speakAudio(audio, audioType, text); else speak(text) }
+  if (mood === 'neutral') return // the line asked for no special face
   if (kind === 'idle') {
     react(4000, CALM_FACES)
     if (!returnTimer) playMove()
     return
   }
   if (kind.startsWith('cheer')) {
-    // Busy work earns a bigger cheer each time: a happy face, and an animation to celebrate with.
-    react(5000)
+    // Busy work earns a bigger cheer each time: a happy face (or the one the line asked for), and an animation to celebrate with.
+    react(5000, moodFaces(mood, HAPPY_FACES))
     if (!returnTimer) playMove()
     return
   }
   if (kind === 'back' && returnTimer) { clearTimeout(returnTimer); returnFromMove() }
   if (BREAK_KINDS.has(kind) && !returnTimer) playMove() // a stretch or a sip of water: the character moves along
-  react(kind === 'break' ? 3500 : 3000)
+  react(kind === 'break' ? 3500 : 3000, moodFaces(mood, HAPPY_FACES))
 })
 
 // Opens the model that was waiting for the Cubism Core, now that the Core is available to this window.

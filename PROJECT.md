@@ -22,12 +22,19 @@ A small Windows desktop app that puts a character (VRM/GLB 3D, Live2D or a pictu
 - `src/shelf.*`, `src/gallery.cjs`, `src/model-scan.cjs`, `src/unpack*.cjs`: the avatar gallery and archive unpacking.
 - `src/i18n.cjs`, `src/locales/*.json`, `scripts/extract-strings.cjs`: translations. English text is the key; `t()`, `tp()` (Intl plurals), `data-i18n` in the HTML. `MATE_LANG=qps` gives a pseudo-language for probes.
 - `src/context-menu.cjs`, `src/view-settings.cjs`, `src/settings.cjs`: menus and saved settings.
+- `src/mcp-client.cjs`: tiny stdio MCP caller used to run Tempo (`Tempo.exe --mcp`, tools list_projects/start_timer/stop_timer).
+- `src/agent.cjs`: the AI helper loop (ask AI, run read-only app tools, pause for Approve before anything that changes state; step, call and daily caps). Tool calling per AI family lives in `connectors.cjs` (`agentRequest`/`agentTurn`) and `connect.cjs` (`turn`); `mcp-client.cjs` `openSession` keeps an app's MCP program open for a run.
+- `src/apps.cjs`: Frostcap/Tempo connectors (status file, Tempo minutes, Frostcap folder) and the checksum-verified installer download from their GitHub releases (saved to Downloads, never run). Tests: `test/apps.test.cjs`.
 - `scripts/package.mjs`: packaging. `licenses/`, `THIRD-PARTY-NOTICES.md`: third-party notices.
 
 ## Boundaries
 TODO
 
 ## Decisions
+- 2026-12-20 — Ask-box chat memory lives only in the main process (12 messages, never written to disk); only plain questions continue a chat, summaries and drafts stand alone. The AI is asked to start replies with a [mood] tag (src/mood.cjs); a word-based guess covers models that forget. Dropped files are read in the panel, text-like only, capped at 12,000 characters.
+- 2026-12-20 competitor pass (MateEngine, Desktop Mate, AIRI, Open-LLM-VTuber, Bongo Cat, focus-pet niche): most suggested gaps already existed (petting hearts, focus timer, bubbles, autostart, tray, speech, tasks). Built only the AI personality line. Later: chat memory, expression switching from AI replies, file drop to Ask. Left out: window perching, calendar OAuth, system-audio dance, DLC/Workshop.
+- Frostcap's connector: use `Frostcap.exe --mcp` (built in since 0.3.2); prefer a separate frostcap-mcp.exe when one exists so 0.3.1 still works.
+- 2026-12-19 — AI helper: reads run freely, anything that changes state asks first (Approve/Cancel); Frostcap audio and window titles stay off for it — the owner chose option B.
 - 2026-12-07 — Work Mate's own code is MIT-licensed — the owner deferred the choice and asked for MIT.
 - 2026-12-07 — Dance music does not resume after a restart — README promises music never starts on start-up.
 - 2026-12-07 — Nothing in the app deletes unpacked files — no deletion without the owner's instruction.
@@ -59,6 +66,7 @@ TODO
 TODO
 
 ## Next steps
+0. Rebuild the exe and publish v0.2.5 with the Download buttons and the Tempo timer box (owner's go-ahead pending).
 1. Owner: ripper.store sign-in, installer decision, someone to review translations.
 2. Find why the window-tuning Camera checks fail.
 3. Try the Live2D Camera on a real model.

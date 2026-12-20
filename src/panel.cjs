@@ -3,7 +3,7 @@
 const { join } = require('node:path')
 
 const CALLS = new Set(['state', 'addTask', 'toggleTask', 'removeTask', 'clearDone', 'setGoal', 'toggleGoal', 'focusStart', 'focusStop', 'focusSkip',
-  'quiet', 'setExtras', 'setWorkMate', 'saveConnector', 'setFlags', 'saveKey', 'removeKey', 'test', 'ask', 'sayIt', 'saveCalendar', 'removeCalendar', 'openKeyPage', 'app', 'exportSettings', 'importSettings', 'exportCsv'])
+  'quiet', 'setExtras', 'setWorkMate', 'saveConnector', 'setFlags', 'saveKey', 'removeKey', 'test', 'ask', 'agentDecide', 'sayIt', 'clearChat', 'models', 'saveCalendar', 'removeCalendar', 'openKeyPage', 'app', 'exportSettings', 'importSettings', 'exportCsv'])
 
 // deps: electron { BrowserWindow, ipcMain }, base, dir, icon, hub, t, log
 function createPanel(deps) {

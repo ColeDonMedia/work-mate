@@ -19,6 +19,9 @@ const CHAT = [
   { id: 'perplexity', name: 'Perplexity', family: 'openai', base: 'https://api.perplexity.ai', model: 'sonar', keyUrl: 'https://www.perplexity.ai/settings/api' },
   { id: 'ollama', name: 'Ollama (on this PC)', family: 'openai', base: 'http://localhost:11434/v1', model: '', keyUrl: '', local: true },
   { id: 'lmstudio', name: 'LM Studio (on this PC)', family: 'openai', base: 'http://localhost:1234/v1', model: '', keyUrl: '', local: true },
+  { id: 'llamacpp', name: 'llama.cpp server (on this PC)', family: 'openai', base: 'http://localhost:8080/v1', model: '', keyUrl: '', local: true },
+  { id: 'jan', name: 'Jan (on this PC)', family: 'openai', base: 'http://localhost:1337/v1', model: '', keyUrl: '', local: true },
+  { id: 'koboldcpp', name: 'KoboldCpp (on this PC)', family: 'openai', base: 'http://localhost:5001/v1', model: '', keyUrl: '', local: true },
   { id: 'custom-chat', name: 'Other (OpenAI-style address)', family: 'openai', base: '', model: '', keyUrl: '', custom: true },
 ]
 
@@ -60,29 +63,45 @@ function resolve(provider, config = {}) {
 
 const clip = text => String(text ?? '').slice(0, MAX_TEXT)
 
-// What to send to a chat service: { url, headers, body } for a system line and one user message.
-function chatRequest(p, key, system, user) {
-  const system_ = clip(system), user_ = clip(user)
+// What to send to a chat service: { url, headers, body } for a system line and one user message. `history` is the earlier
+// back-and-forth of the same chat ([{ role: 'user' | 'assistant', text }], oldest first); `maxUser` lets a pasted file through.
+function chatRequest(p, key, system, user, history = [], maxUser = MAX_TEXT) {
+  const system_ = clip(system), user_ = String(user ?? '').slice(0, maxUser)
+  const past = history.filter(m => m && (m.role === 'user' || m.role === 'assistant') && m.text).map(m => ({ role: m.role, text: clip(m.text) }))
   if (p.family === 'anthropic') {
     return {
       url: p.base + '/messages',
       headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      body: { model: p.model, max_tokens: MAX_TOKENS, system: system_, messages: [{ role: 'user', content: user_ }] },
+      body: { model: p.model, max_tokens: MAX_TOKENS, system: system_, messages: [...past.map(m => ({ role: m.role, content: m.text })), { role: 'user', content: user_ }] },
     }
   }
   if (p.family === 'gemini') {
     return {
       url: `${p.base}/models/${encodeURIComponent(p.model)}:generateContent`,
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: { systemInstruction: { parts: [{ text: system_ }] }, contents: [{ role: 'user', parts: [{ text: user_ }] }], generationConfig: { maxOutputTokens: MAX_TOKENS } },
+      body: { systemInstruction: { parts: [{ text: system_ }] }, contents: [...past.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] })), { role: 'user', parts: [{ text: user_ }] }], generationConfig: { maxOutputTokens: MAX_TOKENS } },
     }
   }
   const headers = { 'content-type': 'application/json' }
   if (key) headers.authorization = 'Bearer ' + key
   return {
     url: p.base + '/chat/completions', headers,
-    body: { model: p.model, max_tokens: MAX_TOKENS, messages: [{ role: 'system', content: system_ }, { role: 'user', content: user_ }] },
+    body: { model: p.model, max_tokens: MAX_TOKENS, messages: [{ role: 'system', content: system_ }, ...past.map(m => ({ role: m.role, content: m.text })), { role: 'user', content: user_ }] },
   }
+}
+
+// Asks a service which models it has. OpenAI-style services (Ollama, LM Studio, llama.cpp, Jan, KoboldCpp) answer GET /models.
+function modelsRequest(p, key) {
+  const headers = {}
+  if (key) headers.authorization = 'Bearer ' + key
+  return { url: p.base + '/models', headers }
+}
+// The model names in that answer (at most 50), or [].
+function modelNames(json) {
+  try {
+    const list = Array.isArray(json?.data) ? json.data : Array.isArray(json?.models) ? json.models : []
+    return list.map(m => String(m?.id ?? m?.name ?? m ?? '').trim()).filter(Boolean).slice(0, 50)
+  } catch { return [] }
 }
 
 // The reply text from a chat answer, or '' when the shape is not one we know.
@@ -92,6 +111,88 @@ function chatText(p, json) {
     if (p.family === 'gemini') return String(json.candidates?.[0]?.content?.parts?.map(part => part.text ?? '').join('') ?? '').trim()
     return String(json.choices?.[0]?.message?.content ?? '').trim()
   } catch { return '' }
+}
+
+// ---- Tool use: the AI helper that can run actions in other apps. ----
+// A conversation is a list of plain turns, the same for every service:
+//   { role: 'user', text } | { role: 'assistant', text, calls: [{ id, name, input }] } | { role: 'tool', results: [{ id, name, text }] }
+// and tools are [{ name, description, schema }]. These two functions turn that into each family's wire format and back.
+const AGENT_TOKENS = 700
+const MAX_RESULT = 4000
+const MAX_CALLS = 4
+
+// Gemini accepts only a small part of JSON Schema; drop the keys it rejects.
+function geminiSchema(schema) {
+  if (Array.isArray(schema)) return schema.map(geminiSchema)
+  if (!schema || typeof schema !== 'object') return schema
+  const out = {}
+  for (const [k, v] of Object.entries(schema)) if (k !== '$schema' && k !== 'additionalProperties') out[k] = geminiSchema(v)
+  return out
+}
+const emptyObject = { type: 'object', properties: {} }
+
+function agentRequest(p, key, system, turns, tools) {
+  const sys = clip(system)
+  const result = text => String(text ?? '').slice(0, MAX_RESULT)
+  if (p.family === 'anthropic') {
+    const messages = turns.map(t => t.role === 'user' ? { role: 'user', content: clip(t.text) }
+      : t.role === 'assistant' ? { role: 'assistant', content: [...(t.text ? [{ type: 'text', text: t.text }] : []), ...(t.calls ?? []).map(c => ({ type: 'tool_use', id: c.id, name: c.name, input: c.input ?? {} }))] }
+      : { role: 'user', content: t.results.map(r => ({ type: 'tool_result', tool_use_id: r.id, content: result(r.text) })) })
+    return {
+      url: p.base + '/messages',
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+      body: { model: p.model, max_tokens: AGENT_TOKENS, system: sys, messages, tools: tools.map(x => ({ name: x.name, description: x.description, input_schema: x.schema ?? emptyObject })) },
+    }
+  }
+  if (p.family === 'gemini') {
+    const contents = turns.map(t => t.role === 'user' ? { role: 'user', parts: [{ text: clip(t.text) }] }
+      : t.role === 'assistant' ? { role: 'model', parts: [...(t.text ? [{ text: t.text }] : []), ...(t.calls ?? []).map(c => ({ functionCall: { name: c.name, args: c.input ?? {} } }))] }
+      : { role: 'user', parts: t.results.map(r => ({ functionResponse: { name: r.name, response: { result: result(r.text) } } })) })
+    return {
+      url: `${p.base}/models/${encodeURIComponent(p.model)}:generateContent`,
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: { systemInstruction: { parts: [{ text: sys }] }, contents, tools: [{ functionDeclarations: tools.map(x => ({ name: x.name, description: x.description, parameters: geminiSchema(x.schema ?? emptyObject) })) }], generationConfig: { maxOutputTokens: AGENT_TOKENS } },
+    }
+  }
+  const messages = [{ role: 'system', content: sys }]
+  for (const t of turns) {
+    if (t.role === 'user') messages.push({ role: 'user', content: clip(t.text) })
+    else if (t.role === 'assistant') messages.push({ role: 'assistant', content: t.text || null, ...(t.calls?.length ? { tool_calls: t.calls.map(c => ({ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.input ?? {}) } })) } : {}) })
+    else for (const r of t.results) messages.push({ role: 'tool', tool_call_id: r.id, content: result(r.text) })
+  }
+  const headers = { 'content-type': 'application/json' }
+  if (key) headers.authorization = 'Bearer ' + key
+  return {
+    url: p.base + '/chat/completions', headers,
+    body: { model: p.model, max_tokens: AGENT_TOKENS, messages, tools: tools.map(x => ({ type: 'function', function: { name: x.name, description: x.description, parameters: x.schema ?? emptyObject } })) },
+  }
+}
+
+// One answer from the service: { text, calls: [{ id, name, input }] } or null when the shape is not one we know. At most MAX_CALLS calls are kept.
+function agentTurn(p, json) {
+  try {
+    let text = '', calls = []
+    if (p.family === 'anthropic') {
+      if (!Array.isArray(json.content)) return null
+      text = json.content.filter(x => x.type === 'text').map(x => x.text ?? '').join('')
+      calls = json.content.filter(x => x.type === 'tool_use').map(x => ({ id: String(x.id), name: String(x.name), input: x.input && typeof x.input === 'object' ? x.input : {} }))
+    } else if (p.family === 'gemini') {
+      const parts = json.candidates?.[0]?.content?.parts
+      if (!Array.isArray(parts)) return null
+      text = parts.map(x => x.text ?? '').join('')
+      calls = parts.filter(x => x.functionCall).map((x, i) => ({ id: 'g' + i, name: String(x.functionCall.name), input: x.functionCall.args && typeof x.functionCall.args === 'object' ? x.functionCall.args : {} }))
+    } else {
+      const m = json.choices?.[0]?.message
+      if (!m) return null
+      text = typeof m.content === 'string' ? m.content : ''
+      calls = (m.tool_calls ?? []).filter(x => x.function).map(x => {
+        let input = {}
+        try { const v = JSON.parse(x.function.arguments || '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) input = v } catch { /* a call with unreadable arguments runs with none and the tool will say what is missing */ }
+        return { id: String(x.id), name: String(x.function.name), input }
+      })
+    }
+    return { text: text.trim(), calls: calls.slice(0, MAX_CALLS) }
+  } catch { return null }
 }
 
 // What to send to a speech service. `as` is how the answer comes back: 'bytes' or the JSON field holding base64 audio.
@@ -134,4 +235,4 @@ function explain(status) {
   return t('The service refused the request (code {code}).', { code: status })
 }
 
-module.exports = { CHAT, SPEECH, MAX_TEXT, chatProvider, speechProvider, checkBase, resolve, chatRequest, chatText, speechRequest, explain }
+module.exports = { CHAT, SPEECH, MAX_TEXT, chatProvider, speechProvider, checkBase, resolve, chatRequest, chatText, modelsRequest, modelNames, agentRequest, agentTurn, speechRequest, explain }

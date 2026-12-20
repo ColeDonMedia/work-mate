@@ -131,7 +131,8 @@ function providerCard(kind) {
   const chosen = list.find(p => p.id === config.provider)
   const select = el('select', { id: 'prov-' + kind, 'aria-label': t('Service') },
     el('option', { value: '', text: t('Not connected') }), ...list.map(p => el('option', { value: p.id, text: p.name, selected: p.id === config.provider })))
-  const model = el('input', { type: 'text', id: 'model-' + kind, value: config.model || chosen?.model || '', autocomplete: 'off', spellcheck: 'false' })
+  const model = el('input', { type: 'text', id: 'model-' + kind, value: config.model || chosen?.model || '', autocomplete: 'off', spellcheck: 'false', ...(kind === 'chat' ? { list: 'models-chat' } : {}) })
+  const modelList = el('datalist', { id: 'models-chat' })
   const base = el('input', { type: 'text', id: 'base-' + kind, value: config.base || chosen?.base || '', autocomplete: 'off', spellcheck: 'false' })
   const voice = kind === 'speech' ? el('input', { type: 'text', id: 'voice-speech', value: config.voice || chosen?.voice || '', autocomplete: 'off', spellcheck: 'false' }) : null
   const key = el('input', { type: 'password', id: 'key-' + kind, autocomplete: 'off', spellcheck: 'false' })
@@ -153,13 +154,21 @@ function providerCard(kind) {
     el('h3', { text: kind === 'chat' ? t('AI writing and answers') : t('AI voice') }),
     field(t('Service'), select),
     chosen ? [
-      field(t('Model'), model), voice ? field(t('Voice'), voice) : null,
+      field(t('Model'), model), kind === 'chat' ? modelList : null, voice ? field(t('Voice'), voice) : null,
       chosen.custom || chosen.local ? field(t('Address'), base) : null,
       need ? field(has ? t('API key (saved, enter a new one to replace)') : t('API key'), key) : null,
       el('div', { class: 'row' },
         el('button', { type: 'button', text: t('Save'), onclick: async () => { if (await commit()) say(t('Saved.')) } }),
         has ? el('button', { type: 'button', text: t('Remove key'), onclick: async () => { await call('removeKey', chosen.keyId); say(t('Key removed.')) } }) : null,
         chosen.hasKeyPage && need ? el('button', { type: 'button', text: t('Get a key'), onclick: () => call('openKeyPage', chosen.id) }) : null,
+        kind === 'chat' && chosen.local ? el('button', { type: 'button', text: t('Find installed models'), onclick: async () => {
+          say(t('Looking…')); if (!(await commit())) return
+          const r = await call('models')
+          if (!r.ok) { say(t(r.error || 'That did not work.'), true); return }
+          modelList.replaceChildren(...r.models.map(name => el('option', { value: name })))
+          if (!model.value || !r.models.includes(model.value)) model.value = r.models[0]
+          say(t('Models found: {n}. Click the Model box to pick one.', { n: r.models.length }))
+        } }) : null,
         el('button', { type: 'button', text: t('Test'), onclick: async () => {
           say(t('Testing…')); if (!(await commit())) return
           const r = await call('test', kind)
@@ -184,12 +193,27 @@ function trackBox() {
   const stop = el('button', { type: 'button', text: t('Stop timer'), onclick: () => run('stop', {}, t('Timer stopped and saved in Tempo.')) })
   return el('div', { class: 'timerbox' }, title, el('label', { class: 'field' }, el('span', { text: t('Project') }), pick), el('label', { class: 'field' }, el('span', { text: t('What are you doing? (optional)') }), task), el('div', { class: 'row' }, start, stop))
 }
+// Ready-made personalities: the name is translated, the sentence goes to the AI in English.
+const T = text => text // marks a text for translation; shown through t() where it is drawn
+const PERSONALITIES = [
+  { id: 'cheerful', name: T('Cheerful'), prompt: 'cheerful and encouraging, with a little sparkle' },
+  { id: 'calm', name: T('Calm'), prompt: 'calm, steady and reassuring' },
+  { id: 'sarcastic', name: T('Sarcastic'), prompt: 'dry and sarcastic, but never unkind' },
+  { id: 'pirate', name: T('Pirate'), prompt: 'a friendly pirate who talks in pirate speak' },
+  { id: 'coach', name: T('Coach'), prompt: 'a motivating coach who keeps the person on track' },
+  { id: 'gentle', name: T('Gentle'), prompt: 'soft-spoken, gentle and kind' },
+  { id: 'playful', name: T('Playful'), prompt: 'playful and teasing, full of jokes' },
+  { id: 'scholar', name: T('Scholar'), prompt: 'a thoughtful scholar who explains things precisely' },
+]
 function drawConnect() {
   if (editing) return // do not redraw over a field being typed in
   const c = state.connectors
   $('encryption').hidden = c.encryption
   const flag = (id, label, key) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: c.config[key], onchange: event => call('setFlags', { [key]: event.target.checked }) }), el('span', { text: label }))
   $('connectors').replaceChildren(providerCard('chat'), flag('lines', t('Let the AI word my reminders and cheers'), 'aiLines'),
+    el('label', { class: 'field' }, el('span', { text: t('Personality preset') }), el('select', { id: 'personality-preset', onchange: async event => { const p = PERSONALITIES.find(x => x.id === event.target.value); if (!p) return; $('personality').value = p.prompt; await call('setFlags', { personality: p.prompt }); say(t('Saved.')) } },
+      el('option', { value: '', text: t('Custom') }), ...PERSONALITIES.map(p => el('option', { value: p.id, text: t(p.name), selected: p.prompt === c.config.personality })))),
+    el('label', { class: 'field' }, el('span', { text: t('Personality (optional)') }), el('input', { id: 'personality', type: 'text', maxlength: 200, value: c.config.personality ?? '', placeholder: t('For example: calm, dry humour'), onchange: async event => { await call('setFlags', { personality: event.target.value }); say(t('Saved.')) } })),
     providerCard('speech'), flag('voice', t('Speak with the AI voice (turn on Speak aloud in Settings too)'), 'aiVoice'),
     el('p', { class: 'note', text: t('Privacy: only the short sentence being spoken, or your question, is sent to the service you choose. Window titles, keystrokes and screen contents are never read or sent. Nothing is sent unless you connect a service.') }))
   const apps = $('apps')
@@ -199,11 +223,52 @@ function drawConnect() {
 $('page-connect').addEventListener('focusin', event => { editing = event.target.matches('input, select') })
 $('page-connect').addEventListener('focusout', () => { editing = false })
 $('ask-form').addEventListener('submit', async event => {
-  event.preventDefault(); $('answer').textContent = t('Thinking…')
-  const r = await call('ask', $('ask').value, $('ask-mode').value)
-  $('answer').textContent = r.ok ? r.text : t(r.error || 'No answer.')
-  if (r.ok) call('sayIt', r.text)
+  event.preventDefault(); $('answer').textContent = t('Thinking…'); $('agent-confirm').hidden = true
+  showReply(await call('ask', $('ask').value, $('ask-mode').value))
 })
+// The helper either answers, or stops with one step it wants to take and waits for Approve or Cancel (nothing runs before that).
+function showReply(r) {
+  const confirmBox = $('agent-confirm')
+  confirmBox.hidden = !(r.ok && r.confirm)
+  if (r.ok && r.confirm) {
+    $('agent-step').textContent = r.confirm.text
+    $('answer').textContent = t('Waiting for your OK.')
+    $('agent-approve').focus()
+    return
+  }
+  const done = r.ok && r.actions?.length ? '\n' + t('Done:') + ' ' + r.actions.join('; ') : ''
+  $('answer').textContent = r.ok ? r.text + done : t(r.error || 'No answer.')
+  if (r.ok && r.text) call('sayIt', r.text, r.mood)
+}
+$('new-chat').addEventListener('click', async () => { await call('clearChat'); $('answer').textContent = t('Started a new chat.'); $('ask').focus() })
+
+// Drop a text file onto the question box: its words are added under a header. Text-like files only, read here in the panel.
+const ASK_LIMIT = 12000, FILE_LIMIT = 1000000
+const TEXT_FILE = /\.(txt|md|markdown|csv|tsv|json|log|xml|html?|css|ya?ml|toml|ini|cfg|js|mjs|cjs|ts|tsx|jsx|py|rb|go|rs|java|c|h|cpp|cs|php|sh|ps1|bat|sql)$/i
+async function addFile(file) {
+  const box = $('ask'), note = $('answer')
+  if (!TEXT_FILE.test(file.name)) { note.textContent = t('That file type is not supported. Use a text, Markdown, CSV, JSON or code file.'); return }
+  if (file.size > FILE_LIMIT) { note.textContent = t('That file is too large (limit 1 MB).'); return }
+  const body = await file.text()
+  if (body.includes('\u0000')) { note.textContent = t('That file type is not supported. Use a text, Markdown, CSV, JSON or code file.'); return }
+  const head = (box.value ? box.value + '\n\n' : '') + `--- ${file.name} ---\n`
+  const room = Math.max(0, ASK_LIMIT - head.length)
+  box.value = head + body.slice(0, room)
+  note.textContent = body.length > room ? t('File added: {name}. It was cut to fit.', { name: file.name }) : t('File added: {name}', { name: file.name })
+}
+for (const type of ['dragover', 'dragenter']) $('ask').addEventListener(type, event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' })
+$('ask').addEventListener('drop', async event => {
+  event.preventDefault()
+  const file = event.dataTransfer?.files?.[0]
+  if (file) await addFile(file).catch(() => { $('answer').textContent = t('That file could not be read.') })
+})
+for (const [id, approve] of [['agent-approve', true], ['agent-cancel', false]]) {
+  $(id).addEventListener('click', async () => {
+    $('agent-confirm').hidden = true; $('answer').textContent = t('Thinking…')
+    $('ask').focus() // the pressed button is about to disappear: keep keyboard focus on the page
+    showReply(await call('agentDecide', approve))
+  })
+}
 
 // ---- Settings
 function drawSettings() {

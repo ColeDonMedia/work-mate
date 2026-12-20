@@ -124,3 +124,40 @@ test('the Tempo card offers Open and the timer box only when Tempo is installed'
   assert.equal(tempo.track, true)
   assert.ok(tempo.actions.some(a => a.id === 'open'))
 })
+
+test('the AI helper reaches each installed app by its own MCP program, and Frostcap never gets the audio switches', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'mcp-'))
+  const fs = require('node:fs')
+  fs.mkdirSync(join(home, 'Frostcap'), { recursive: true })
+  writeFileSync(join(home, 'Frostcap', 'frostcap-mcp.exe'), 'x')
+  writeFileSync(join(home, 'Tempo.exe'), 'x')
+  const opened = []
+  const openSession = async (command, args, options) => { opened.push({ command, args, env: options.env }); return { ok: true, session: {} } }
+  const env = { USERPROFILE: home, LOCALAPPDATA: home, TEMPO_EXE: join(home, 'Tempo.exe'), FROSTCAP_MCP_ALLOW_AUDIO: '1', FROSTCAP_MCP_WINDOW_TITLES: '1' }
+  const apps = createApps({ env, userData: home, shell: {}, openSession })
+  const [tempo, frost] = apps.mcpServers()
+  assert.deepEqual([tempo.id, frost.id], ['tempo', 'frostcap'])
+  await tempo.open(); await frost.open()
+  assert.deepEqual(opened[0].args, ['--mcp'])
+  assert.equal(opened[1].command, join(home, 'Frostcap', 'frostcap-mcp.exe'))
+  assert.equal('FROSTCAP_MCP_ALLOW_AUDIO' in opened[1].env, false)
+  assert.equal('FROSTCAP_MCP_WINDOW_TITLES' in opened[1].env, false)
+})
+test('with no separate frostcap-mcp.exe, the AI helper runs Frostcap.exe --mcp (built in since Frostcap 0.3.2)', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'mcp-'))
+  const fs = require('node:fs')
+  fs.mkdirSync(join(home, 'Frostcap'), { recursive: true })
+  writeFileSync(join(home, 'Frostcap', 'Frostcap.exe'), 'x')
+  const opened = []
+  const openSession = async (command, args, options) => { opened.push({ command, args, env: options.env }); return { ok: true, session: {} } }
+  const apps = createApps({ env: { USERPROFILE: home, LOCALAPPDATA: home, FROSTCAP_MCP_ALLOW_AUDIO: '1' }, userData: home, shell: {}, openSession })
+  await apps.mcpServers()[1].open()
+  assert.equal(opened[0].command, join(home, 'Frostcap', 'Frostcap.exe'))
+  assert.deepEqual(opened[0].args, ['--mcp'])
+  assert.equal('FROSTCAP_MCP_ALLOW_AUDIO' in opened[0].env, false)
+})
+test('an app that is not installed cannot be opened for the AI helper', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'mcp-'))
+  const apps = createApps({ env: { USERPROFILE: home, LOCALAPPDATA: home }, userData: home, shell: {}, openSession: async () => { throw new Error('should not start') } })
+  for (const s of apps.mcpServers()) assert.equal((await s.open()).ok, false)
+})

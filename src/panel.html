@@ -75,11 +75,17 @@
       <h2 data-i18n>Ask Work Mate</h2>
       <form id="ask-form" class="card">
         <label class="field"><span data-i18n>What should Work Mate do?</span>
-          <select id="ask-mode"><option value="answer" data-i18n>Answer a question</option><option value="summarize" data-i18n>Summarize text I paste</option><option value="reply" data-i18n>Draft a reply to a message</option></select></label>
-        <label class="field grow"><span data-i18n>Question or text</span><textarea id="ask" rows="3" maxlength="3000"></textarea></label>
-        <button type="submit" data-i18n>Ask</button>
+          <select id="ask-mode"><option value="answer" data-i18n>Answer a question</option><option value="summarize" data-i18n>Summarize text I paste</option><option value="reply" data-i18n>Draft a reply to a message</option><option value="do" data-i18n>Do something in Tempo or Frostcap</option></select></label>
+        <label class="field grow"><span data-i18n>Question or text</span><textarea id="ask" rows="3" maxlength="12000" aria-describedby="ask-hint"></textarea></label>
+        <p id="ask-hint" class="note" data-i18n>Drop a text file onto the box to add it. Text, Markdown, CSV, JSON and code files work; PDFs and images do not.</p>
+        <div class="row"><button type="submit" data-i18n>Ask</button><button type="button" id="new-chat" data-i18n>New chat</button></div>
       </form>
       <p id="answer" role="status" aria-live="polite"></p>
+      <div id="agent-confirm" class="card" role="group" aria-labelledby="agent-q agent-step" hidden>
+        <h3 id="agent-q" data-i18n>Work Mate wants to do this:</h3>
+        <p id="agent-step"></p>
+        <div class="row"><button type="button" id="agent-approve" class="primary" data-i18n>Approve</button><button type="button" id="agent-cancel" data-i18n>Cancel</button></div>
+      </div>
       <h2 data-i18n>Other apps</h2>
       <p class="note" data-i18n>Frostcap and Tempo can be linked once they are installed.</p>
       <div id="apps"></div>

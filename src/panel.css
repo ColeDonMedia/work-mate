@@ -66,3 +66,4 @@ dd { margin: 2px 0 0; font-size: 20px; font-variant-numeric: tabular-nums; }
 .timerbox { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
 .timerbox h4 { margin: 0; font-size: 13px; }
 .timerbox .field { display: grid; gap: 4px; }
+#answer { white-space: pre-line; } /* keeps the line break before "Done:" and the paragraphs of a summary */

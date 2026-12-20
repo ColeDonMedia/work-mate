@@ -55,7 +55,7 @@ test('keys never reach settings; only provider choices are saved', async () => {
 test('connector config ignores unknown providers', () => {
   assert.equal(normalizeConnectors({ chat: { provider: 'nope' } }).chat.provider, '')
   assert.equal(normalizeConnectors({ chat: { provider: 'openai', model: 'm' } }).chat.provider, 'openai')
-})
+})
 
 test('the evening recap comes once a day, only after real focus', async () => {
   const evening = new Date(2026, 0, 5, 18, 0).getTime()
@@ -174,6 +174,24 @@ test('the ask box answers in the chosen mode and only the listed modes', async (
   assert.match(prompts[1], /Answer helpfully/)
 })
 
+test('a chosen personality is added to the ask prompt, trimmed to one short line, and absent when empty', async () => {
+  const prompts = []
+  const { hub, settings } = make(1_000_000_000_000, {
+    fetch: async (url, init) => { prompts.push(String(init?.body ?? '')); return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'ok' } }] }), headers: { get: () => null } } },
+  })
+  await hub.init()
+  await hub.call('saveKey', 'openai', 'sk-x')
+  await hub.call('saveConnector', { kind: 'chat', provider: 'openai', model: 'm' })
+  await hub.call('ask', 'Hi there', 'answer')
+  assert.doesNotMatch(prompts[0], /personality/)
+  const { state } = await hub.call('setFlags', { personality: '  calm,\n dry humour  ' + 'x'.repeat(400) })
+  assert.ok(state.connectors.config.personality.startsWith('calm, dry humour x'))
+  assert.equal(state.connectors.config.personality.length, 200)
+  await hub.call('ask', 'Hi again', 'answer')
+  assert.match(prompts[1], /keep to it: calm, dry humour/)
+  assert.equal(normalizeConnectors({ personality: 42 }).personality, '42')
+  assert.equal(JSON.stringify(settings()).includes('sk-x'), false)
+})
 test('the character stays quiet while a calendar meeting is on, unless that is switched off', async () => {
   const start = 1_000_000_000_000
   const stamp = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')
@@ -188,4 +206,41 @@ test('the character stays quiet while a calendar meeting is on, unless that is s
   await hub.call('setExtras', { meetingQuiet: true })
   advance(31 * 60000)
   assert.equal(hub.quietNow(), false) // the meeting is over
+})
+
+test('the do-something mode refuses when no app is installed and the approve call answers when nothing waits', async () => {
+  const { hub } = make(1_000_000_000_000, { fetch: async () => { throw new Error('no AI call expected') } })
+  await hub.init()
+  const none = await hub.call('ask', 'start my timer', 'do')
+  assert.equal(none.ok, false); assert.match(none.error, /No app is ready/)
+  const late = await hub.call('agentDecide', true)
+  assert.equal(late.ok, false); assert.match(late.error, /timed out/)
+})
+
+test('the Ask box remembers the chat, New chat forgets it, and the mood tag is read off the answer', async () => {
+  const bodies = []
+  let reply = '[happy] Sure thing!'
+  const { hub } = make(1_000_000_000_000, {
+    fetch: async (url, init) => { bodies.push(JSON.parse(init.body)); return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: reply } }] }), headers: { get: () => null } } },
+  })
+  await hub.init()
+  await hub.call('saveKey', 'openai', 'sk-x')
+  await hub.call('saveConnector', { kind: 'chat', provider: 'openai', model: 'm' })
+  const first = await hub.call('ask', 'My name is Sam', 'answer')
+  assert.deepEqual([first.text, first.mood], ['Sure thing!', 'happy'])
+  reply = 'Hello Sam.'
+  const second = await hub.call('ask', 'Who am I?', 'answer')
+  assert.equal(second.mood, undefined)
+  assert.deepEqual(bodies[1].messages.map(m => m.role), ['system', 'user', 'assistant', 'user'])
+  assert.equal(bodies[1].messages[1].content, 'My name is Sam')
+  assert.equal(bodies[1].messages[2].content, 'Sure thing!', 'the stored answer has no tag')
+  await hub.call('ask', 'Long text to summarize', 'summarize')
+  assert.deepEqual(bodies[2].messages.map(m => m.role), ['system', 'user'], 'a summary stands alone')
+  assert.doesNotMatch(bodies[2].messages[0].content, /mood tag/)
+  await hub.call('clearChat')
+  await hub.call('ask', 'Again', 'answer')
+  assert.deepEqual(bodies[3].messages.map(m => m.role), ['system', 'user'])
+  const big = await hub.call('ask', 'z'.repeat(20000), 'answer')
+  assert.equal(big.ok, true)
+  assert.equal(bodies[4].messages.at(-1).content.length, 12000)
 })

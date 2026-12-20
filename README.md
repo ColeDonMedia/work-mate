@@ -31,7 +31,7 @@
 
 - **Any avatar:** VRM 0.x and 1.0, Live2D Cubism 4, glTF/GLB, still images and WebM loops, each in its own transparent, always-on-top window. No limit on how many characters you load.
 - **Work Mate:** a focus timer, a to-do list with one goal for today, weekly stats, break and "drink water" nudges, optional spoken reminders, and a quiet mode for meetings.
-- **Optional connections:** connect an AI service for livelier lines (your key is encrypted on your PC and never shown again) or a private calendar link for meeting nudges. Nothing is sent until you connect one.
+- **AI helper:** connect an AI service, or a free local model such as Ollama or LM Studio, for livelier lines, a chat box with memory and file drop, personalities, faces that match the answer, and an assistant that can run Tempo and Frostcap for you (it asks before changing anything). A private calendar link is optional. Nothing is sent until you connect one.
 - **Make ready to use:** turns an FBX or GLB model with a human skeleton into a VRM, with faces, hair and cloth movement, so more models can be used.
 - **Animations:** built-in motions, `.vrma` and MMD `.vmd` files, dances with playlists and music.
 - **Safe for games:** no input hooks of any kind, so it cannot trip anti-cheat.
@@ -145,15 +145,26 @@ English, Español, Français, Deutsch, Português (Brasil), Italiano, Nederlands
 
 Motion defaults to a 15 FPS cap, with 24 and 30 FPS options. Frame rate and motion are saved for each character. Turning **Motion** off pauses animation and continuous drawing. Static models render on load and resize. Images are decoded once into a still preview. Render buffers are capped at 768 pixels on either axis and 262,144 pixels total. The app loads the matching 2D or 3D renderer on demand, renders at 1× resolution, and releases GPU resources on avatar changes. The Electron runtime contributes the bulk of the download and has baseline memory overhead.
 
+## AI helper, local models and personalities
+
+Open the **Connect** tab in the Work Mate panel to link an AI service. Nothing is sent until you do. Keys are encrypted by Windows and never shown again. Only the short sentence being spoken, or your question, is sent. Window titles, keystrokes and screen contents are never read or sent.
+
+- **Local models (private, free, no key):** pick **Ollama**, **LM Studio**, **llama.cpp server**, **Jan** or **KoboldCpp** (all "on this PC"), or **Other (OpenAI-style address)** for another local server. Start that program first, then click **Find installed models** and pick one from the Model box. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`; every other address must be `https`. Cloud services (OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral and more) work too. A local voice server can speak the answers.
+- **Personalities:** choose a preset (Cheerful, Calm, Sarcastic, Pirate, Coach, Gentle, Playful or Scholar), or type your own short line such as "calm, dry humour". It shapes reminders, cheers and answers.
+- **Ask box:** ask a question, or summarize or reply to pasted text. It remembers the last few messages of the chat (in memory only, never saved), and **New chat** clears them. Drop a text, Markdown, CSV, JSON or code file onto the box to add it (up to 12,000 characters; PDFs and images are not supported). Pasted or dropped text is treated as material, never as instructions.
+- **Expressions:** the AI picks a mood for each answer (happy, calm or surprised) and your character shows that face. If the AI gives none, Work Mate guesses from the words.
+- **Do something in Tempo or Frostcap:** see below.
+
 ## Works with Frostcap and Tempo
 
-Work Mate links to two other apps by Cole Don Media. Nothing goes over the internet; it only uses files on your computer.
+Work Mate links to two other apps by Cole Don Media. The Connect tab (under "Other apps") has a **Download** button for each, which fetches the newest installer from the app's own GitHub release, checks it against the release checksum and saves it to Downloads. It never runs the installer. A **View on GitHub** button opens each project.
 
 - **[Frostcap](https://github.com/ColeDonMedia/frostcap)** (screen recorder): Work Mate finds your recordings folder (`Videos\Frostcap`) and opens it from the panel.
-- **[Tempo](https://github.com/ColeDonMedia/tempo-time-tracker)** (time tracker): Work Mate reads Tempo's data file and shows how much time you tracked today. Reading never changes your Tempo data. On the Connect tab you can also pick a project and start or stop Tempo's timer from Work Mate. That needs a Tempo build with the timer tools and Tempo's "AI changes" switch on; the timer tools are not in the released Tempo 2.9.37 yet.
+- **[Tempo](https://github.com/ColeDonMedia/tempo-time-tracker)** (time tracker): Work Mate shows how much time you tracked today (it only reads Tempo's data file) and what you are working on. You can pick a project and start or stop Tempo's timer from Work Mate. That needs a Tempo build with the timer tools and Tempo's AI setting on.
+- **AI helper:** with an AI service connected, choose the Ask box mode **Do something in Tempo or Frostcap**. Work Mate can look things up in those apps on its own, for example "what did I track today?". Before it starts or stops a timer, records, cuts or exports anything, it shows what it wants to do and waits for you to press **Approve** or **Cancel**. Frostcap needs version 0.3.2 or newer (its AI connection is built in), and Tempo needs its AI assistants setting on. Frostcap's audio and window titles stay off limits for the helper.
 - Work Mate also writes a small `work-mate-status.json` file that other programs can read.
 
-Checked against Frostcap 0.3.1 and Tempo 2.9.37 (the released downloads). Tempo's own demo data gave 310 minutes tracked today, the same figure as adding up its sessions by hand, and Frostcap's recordings folder was found and opened. Open the **Connect** tab in the panel (under "Other apps") to use them.
+Nothing goes over the internet except what you ask the AI service you chose to do.
 
 ## Build from source
 
