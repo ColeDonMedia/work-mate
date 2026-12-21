@@ -56,7 +56,8 @@ function checkBase(value) {
 // The settings a person may have changed, applied over a provider's defaults. Returns null when it cannot be used.
 function resolve(provider, config = {}) {
   if (!provider) return null
-  const base = checkBase(config.base || provider.base)
+  // A changed address is honoured only for the "on this PC" and "other address" entries, so an imported settings file cannot send a cloud service's key elsewhere.
+  const base = checkBase(provider.custom || provider.local ? config.base || provider.base : provider.base)
   if (!base) return null
   return { ...provider, base, model: String(config.model || provider.model || ''), voice: String(config.voice || provider.voice || '') }
 }

@@ -3,7 +3,7 @@
 // recordings folder, reads (never writes) Tempo's own data file to show today's tracked time, and talks to each app's own MCP program
 // (Tempo's `--mcp`, Frostcap's `frostcap-mcp`) to start or stop the timer and, for the AI helper, to use their tools.
 // Nothing here sends anything over the internet except the checked installer download.
-const { join } = require('node:path')
+const { join, basename } = require('node:path')
 const { readFile, writeFile, rename, stat } = require('node:fs/promises')
 const { createHash } = require('node:crypto')
 const { T } = require('./i18n.cjs')
@@ -15,7 +15,7 @@ const MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024
 
 // Where each app's releases live. Only these two repositories are ever contacted, and only for a public release's installer.
 const SOURCES = {
-  frostcap: { repo: 'ColeDonMedia/frostcap', asset: /_x64-setup\.exe$/i },
+  frostcap: { repo: 'ColeDonMedia/frostcap', asset: /^[\w.-]+_x64-setup\.exe$/i },
   tempo: { repo: 'ColeDonMedia/tempo-time-tracker', asset: /^Tempo-Setup-[\d.]+\.exe$/i },
 }
 
@@ -31,8 +31,8 @@ function createApps(deps) {
   const tempoExes = [env.TEMPO_EXE, join(local, 'Programs', 'Tempo', 'Tempo.exe')].filter(Boolean)
   const frostcapExes = [join(local, 'Frostcap', 'Frostcap.exe'), join(local, 'Programs', 'Frostcap', 'Frostcap.exe'), join(local, 'Frostcap', 'frostcap.exe')]
   // Frostcap 0.3.2 and newer has its MCP connector built into Frostcap.exe (`Frostcap.exe --mcp`, no window). Older versions only have
-  // the separate frostcap-mcp.exe, so that is used first when it exists: beside the app, in Downloads, or at the path in FROSTCAP_MCP_EXE.
-  const frostcapMcpExes = [env.FROSTCAP_MCP_EXE, join(local, 'Frostcap', 'frostcap-mcp.exe'), join(local, 'Programs', 'Frostcap', 'frostcap-mcp.exe'), join(downloads, 'frostcap-mcp.exe')].filter(Boolean)
+  // the separate frostcap-mcp.exe, so that is used first when it exists: beside the app or at the path in FROSTCAP_MCP_EXE. Downloads is never searched: a file there is untrusted and must not be started.
+  const frostcapMcpExes = [env.FROSTCAP_MCP_EXE, join(local, 'Frostcap', 'frostcap-mcp.exe'), join(local, 'Programs', 'Frostcap', 'frostcap-mcp.exe')].filter(Boolean)
   const firstExisting = async list => { for (const file of list) if (await exists(file)) return file; return '' }
   let lastWrite = 0
   let project = '' // what the person told Work Mate they are working on, shown in the status file
@@ -119,10 +119,10 @@ function createApps(deps) {
       if (!res.ok) return fail(T('The download failed. Check your internet connection.'))
       const data = Buffer.from(await res.arrayBuffer())
       if (data.length > MAX_DOWNLOAD_BYTES || createHash('sha256').update(data).digest('hex') !== expected) return fail(T('The download did not match its checksum, so it was not saved.'))
-      let file = join(downloads, asset.name)
+      let file = join(downloads, basename(asset.name))
       if (await exists(file)) {
         const same = createHash('sha256').update(await readFile(file)).digest('hex') === expected
-        if (!same) file = join(downloads, asset.name.replace(/\.exe$/i, `-${expected.slice(0, 8)}.exe`))
+        if (!same) file = join(downloads, basename(asset.name).replace(/\.exe$/i, `-${expected.slice(0, 8)}.exe`))
       }
       if (!(await exists(file))) { await writeFile(file + '.part', data); await rename(file + '.part', file) }
       shell.showItemInFolder?.(file)

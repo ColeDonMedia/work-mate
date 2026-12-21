@@ -107,3 +107,22 @@ test('an app that is installed but slow to start is not reported as missing', as
   const slow = { id: 'tempo', name: 'Tempo', open: async () => ({ ok: false, error: 'timeout' }) }
   assert.match((await createAgent({ connect: ai([]), servers: () => [slow] }).ask('x')).error, /did not start in time/)
 })
+
+// What the card shows is what runs: undeclared arguments are dropped, and a request too long to show in full is refused.
+const strict = [{ name: 'start_timer', description: 'Start', inputSchema: { type: 'object', properties: { project: {}, note: {} } }, annotations: { readOnlyHint: false } }]
+test('an argument the tool never declared is dropped before approval, so the card matches what runs', async () => {
+  const log = [], c = ai([callOf('1', 'tempo__start_timer', { a1: 1, a2: 2, a3: 3, a4: 4, project: 'Site', secret: 'x' }), say('ok')])
+  const agent = createAgent({ connect: c, servers: () => [app('tempo', strict, log)] })
+  const asked = await agent.ask('go')
+  assert.equal(asked.confirm.text, 'Tempo: start timer (project: Site)')
+  await agent.decide(true)
+  assert.deepEqual(log.filter(x => x[1] === 'start_timer'), [['tempo', 'start_timer', { project: 'Site' }]])
+})
+test('every argument is shown, and a value too long to show is refused instead of cut short', async () => {
+  const log = [], c = ai([callOf('1', 'tempo__start_timer', { project: 'Site', note: 'n'.repeat(400) }), say('Could not.')])
+  const agent = createAgent({ connect: c, servers: () => [app('tempo', strict, log)] })
+  const done = await agent.ask('go')
+  assert.equal(done.confirm, undefined)
+  assert.equal(log.some(x => x[1] === 'start_timer'), false)
+  assert.ok(c.seen[1].turns.at(-1).results[0].text.includes('too long to show'))
+})

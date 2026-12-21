@@ -32,6 +32,7 @@ TODO
 
 ## Decisions
 - 2026-12-20 — Ask-box chat memory lives only in the main process (12 messages, never written to disk); only plain questions continue a chat, summaries and drafts stand alone. The AI is asked to start replies with a [mood] tag (src/mood.cjs); a word-based guess covers models that forget. Dropped files are read in the panel, text-like only, capped at 12,000 characters.
+- 2026-12-20 security review (Opus) of v0.2.5..HEAD: fixed Downloads-exe start, approval-card truncation, imported-base key redirect, asset-name hardening. Left for later (low): one global pending slot needs a run token; close the apps when an unanswered card expires; daily limit on plain Ask modes; Connect-tab privacy note should also mention chat history, dropped files and app results; check what Frostcap list_sources returns with window titles off.
 - 2026-12-20 competitor pass (MateEngine, Desktop Mate, AIRI, Open-LLM-VTuber, Bongo Cat, focus-pet niche): most suggested gaps already existed (petting hearts, focus timer, bubbles, autostart, tray, speech, tasks). Built only the AI personality line. Later: chat memory, expression switching from AI replies, file drop to Ask. Left out: window perching, calendar OAuth, system-audio dance, DLC/Workshop.
 - Frostcap's connector: use `Frostcap.exe --mcp` (built in since 0.3.2); prefer a separate frostcap-mcp.exe when one exists so 0.3.1 still works.
 - 2026-12-19 — AI helper: reads run freely, anything that changes state asks first (Approve/Cancel); Frostcap audio and window titles stay off for it — the owner chose option B.

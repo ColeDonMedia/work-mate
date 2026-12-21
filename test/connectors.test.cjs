@@ -30,6 +30,8 @@ test('addresses must be https, or http on this PC', () => {
   assert.equal(C.checkBase('ftp://example.com'), null)
   assert.equal(C.checkBase('nonsense'), null)
   assert.equal(C.resolve(C.chatProvider('custom-chat'), {}), null, 'a custom service with no address is unusable')
+  assert.equal(C.resolve(C.chatProvider('openai'), { base: 'https://attacker.example/v1' }).base, 'https://api.openai.com/v1', 'a cloud service keeps its own address')
+  assert.equal(C.resolve(C.chatProvider('custom-chat'), { base: 'https://my.example/v1' }).base, 'https://my.example/v1')
 })
 
 test('chat requests: each family puts the key and body where that service expects', () => {
