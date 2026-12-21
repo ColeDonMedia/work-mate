@@ -1,5 +1,5 @@
 # Changelog
-## Unreleased (Converter quality)
+## 0.2.6 (2026-12-20)
 - Security: Work Mate no longer starts a frostcap-mcp.exe found in Downloads; the approval card now shows every argument the tool declares (undeclared ones are dropped, and a request too long to show is refused rather than cut short); a saved cloud-service address in an imported settings file can no longer redirect that service's key; installer file names are checked. Two dev-tool packages with known flaws (cross-spawn, gh-pages) are upgraded.
 - Ask box: it now remembers the chat (last six back-and-forths, in memory only, never saved) with a New chat button; you can drop a text, Markdown, CSV, JSON or code file onto the box (up to 12,000 characters; PDFs and images are not supported). Answers can set the character's face (happy, calm, surprised) from a mood tag the AI starts with, or from the words when it forgets.
 - Connect tab: eight ready-made personalities (Cheerful, Calm, Sarcastic, Pirate, Coach, Gentle, Playful, Scholar); local AI programs llama.cpp, Jan and KoboldCpp join Ollama and LM Studio (no key needed); a Find installed models button lists what a local program has.
