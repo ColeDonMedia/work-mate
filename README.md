@@ -13,7 +13,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-389AF5"></a>
   <img alt="Platform: Windows 10/11" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0752F1">
-  <img alt="Version: 0.2.4" src="https://img.shields.io/badge/version-0.2.4-4ED2FB">
+  <img alt="Version: 0.2.6" src="https://img.shields.io/badge/version-0.2.6-4ED2FB">
   <img alt="Languages: 20" src="https://img.shields.io/badge/languages-20-19C59A">
 </p>
 
@@ -24,7 +24,7 @@
   <a href="#license-and-sharing-a-build">License</a>
 </p>
 
-> **Version 0.2.4.** There is no download yet: build it from source (see below).
+> **Version 0.2.6.** [**Download for Windows**](https://github.com/ColeDonMedia/work-mate/releases/latest/download/WorkMate-single.exe) (one .exe, 141 MB). It isn't code-signed, so Windows may warn you the first time.
 > Everything listed is implemented and covered by automated tests. Machine-made translations in 19 languages still need a native-speaker review. Only the Windows build has been run.
 
 ## Features
