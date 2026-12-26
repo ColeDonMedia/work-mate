@@ -2,7 +2,8 @@ import * as PIXI from 'pixi.js'
 import { install } from '@pixi/unsafe-eval'
 import { fitTexture, textureBytes } from './texture-limit.mjs'
 import { createLife } from './idle-life.mjs'
-import { addLooseFiles, encodePath } from './live2d-extras.mjs'
+import { addLooseFiles, encodePath, requiredFiles } from './live2d-extras.mjs'
+import { widenMaskLayout } from './live2d-masks.mjs'
 import { regionFromAreas } from './hit-regions.mjs'
 import { live2dFrame, normalizeFraming } from './framing.mjs'
 import { t, T } from './i18n.cjs'
@@ -82,13 +83,31 @@ async function readSettings(url, extras) {
   }
 }
 
+async function firstMissing(url) {
+  const settings = await fetchJSON(url).catch(() => null)
+  const folder = url.slice(0, url.lastIndexOf('/') + 1)
+  for (const file of requiredFiles(settings)) {
+    const response = await fetch(folder + encodePath(file)).catch(() => null)
+    if (!response?.ok) return file
+    await response.body?.cancel()
+  }
+  return null
+}
+
 export async function loadLive2D(url, { textureCap = 1024, antialias = false, onProgress, extras } = {}) {
   window.PIXI = PIXI
   const { Live2DModel, MotionPriority, config } = await import('pixi-live2d-display/cubism4')
   config.sound = false
   onProgress?.({ stage: 'reading' })
   const { source, labels } = await readSettings(url, extras)
-  const model = await Live2DModel.from(source, { autoUpdate: false, autoInteract: false })
+  let model
+  try {
+    model = await Live2DModel.from(source, { autoUpdate: false, autoInteract: false })
+  } catch (error) {
+    // The library only says "Network error." when a file the model names is not there: say which one.
+    const file = await firstMissing(url)
+    throw file ? new Error(t('This model is incomplete: "{file}" is missing from its folder. Download or unzip it again.', { file })) : error
+  }
   let limited
   try {
     limited = await limitTextures(model.textures ?? [], textureCap, onProgress)
@@ -108,6 +127,7 @@ export async function loadLive2D(url, { textureCap = 1024, antialias = false, on
     renderer?.destroy(true)
     throw error
   }
+  widenMaskLayout(model.internalModel.renderer?._clippingManager)
   model.anchor.set(0.5)
   const modelWidth = model.width
   const modelHeight = model.height

@@ -6,6 +6,7 @@
   --panel: rgba(15, 26, 23, .82);
   --line: rgba(159, 226, 187, .2);
   --line-strong: rgba(159, 226, 187, .55);
+  --line-input: rgba(159, 226, 187, .55);
   --accent: #9fe2bb;
   --danger: #f2a0a0;
   --radius: 12px;
@@ -16,7 +17,7 @@ html, body, #shell { margin: 0; width: 100%; height: 100%; overflow: hidden; }
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto minmax(0, 1fr) auto; /* the middle may shrink, so a long message below never leaves the window */
   padding: 10px;
   isolation: isolate;
   transition: outline-color .15s;
@@ -34,6 +35,10 @@ html[data-backdrop="blue"] { background: #0047bb; }
   background: radial-gradient(ellipse at center, rgba(0, 0, 0, .42) 0, rgba(0, 0, 0, .18) 45%, transparent 72%);
 }
 #stage.toned { filter: var(--look-filter, none); }
+/* The effects layer lies over the stage and never takes a click. A canvas needs its size said: insets alone do not stretch it. */
+#effects { position: absolute; top: 40px; left: 0; width: 100%; height: calc(100% - 87px); z-index: -1; pointer-events: none; opacity: var(--opacity, 1); }
+.field-note { margin: 0; font-size: 12px; opacity: .8; }
+#stage.quiet ~ #effects, #shell:not(.has-avatar) #effects { display: none; }
 /* Quiet time (focus timer or Do not disturb): the character fades a little so it draws less of the eye. */
 #stage.quiet { opacity: calc(var(--opacity, 1) * .65); }
 @media (prefers-reduced-motion: no-preference) { #stage { transition: opacity .6s ease-out; } }
@@ -47,6 +52,8 @@ html[data-backdrop="blue"] { background: #0047bb; }
 }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 .actions { flex: none; display: flex; gap: 5px; margin-left: auto; }
+/* Narrow windows: the name shrinks to its dot (still the drag handle), so the five buttons and the size slider fit. */
+@media (max-width: 349px) { .title { font-size: 0; gap: 0; } }
 button, select {
   -webkit-app-region: no-drag;
   height: 30px;
@@ -69,7 +76,7 @@ button[aria-pressed="true"], button[aria-expanded="true"] { color: var(--accent)
 button.icon { width: 30px; padding: 0; display: grid; place-items: center; border-radius: 999px; }
 button.danger:not(:disabled) { color: var(--danger); }
 #zoom { -webkit-app-region: no-drag; flex: 1 1 0; min-width: 24px; max-width: 80px; margin: 0; accent-color: var(--accent); cursor: pointer; }
-#welcome { align-self: center; text-align: center; }
+#welcome { align-self: center; text-align: center; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 .badge {
   width: 54px; height: 54px; margin: 0 auto 14px; border-radius: 18px;
   background: linear-gradient(145deg, var(--accent), #4fb88a); box-shadow: 0 8px 24px rgba(79, 184, 138, .35);
@@ -86,6 +93,7 @@ h1 { margin: 0; font-size: 24px; letter-spacing: -.03em; }
 .animation-control, .expression-control { display: flex; min-width: 0; }
 #animation, #expression { max-width: 140px; min-width: 0; text-overflow: ellipsis; } /* min-width: 0 lets a long name shrink the select instead of spilling over its neighbour */
 #shell:has(.pickers > :not([hidden])) #stage { bottom: 80px; }
+#shell:has(.pickers > :not([hidden])) #effects { height: calc(100% - 120px); }
 #status {
   padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   font-size: 12px; margin: 0 0 6px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; backdrop-filter: blur(10px);
@@ -100,7 +108,7 @@ h1 { margin: 0; font-size: 24px; letter-spacing: -.03em; }
 #look {
   position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px;
   background: rgba(12, 21, 18, .94); border: 1px solid var(--line); border-radius: 16px; backdrop-filter: blur(14px);
-  max-height: calc(100% - 54px); overflow-y: auto; /* short windows and large text: the sheet scrolls instead of clipping Close */
+  max-height: min(calc(100% - 54px), 62%); overflow-y: auto; /* the sheet scrolls, so the character stays in view and Close stays reachable */
 }
 #shell:not(.has-avatar) #look-toggle { display: none; }
 .presets { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -110,6 +118,13 @@ h1 { margin: 0; font-size: 24px; letter-spacing: -.03em; }
 .slider input { accent-color: var(--accent); min-width: 0; margin: 0; }
 .slider output { text-align: end; font-variant-numeric: tabular-nums; color: #86a090; font-weight: 500; }
 .slider input:focus-visible, .presets button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#lighting { display: flex; flex-direction: column; gap: 7px; margin-block-start: 9px; } /* more space than between rows: these move the lamps, the sliders above filter the picture */
+#lighting[hidden] { display: none; }
+.slider select { grid-column: 2 / -1; min-width: 0; height: 26px; }
+.light-colours { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; font-weight: 600; color: #b4cbbf; }
+.light-colours label { display: flex; align-items: center; gap: 6px; }
+.light-colours input { width: 32px; height: 24px; padding: 0; border: 1px solid var(--line-input); border-radius: 6px; background: none; cursor: pointer; }
+.light-colours input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .library-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 #library-count { margin-right: auto; font-size: 11px; color: #86a090; }
 .library-head button { height: 24px; padding: 0 9px; border-radius: 8px; }
@@ -150,13 +165,14 @@ h1 { margin: 0; font-size: 24px; letter-spacing: -.03em; }
 .field > span:first-child { width: 38px; }
 .unit { color: #86a090; font-weight: 500; }
 input[type="text"], input[type="number"], input[type="time"] {
-  height: 30px; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .05);
+  height: 30px; min-width: 0; border: 1px solid var(--line-input); border-radius: 10px; background: rgba(255, 255, 255, .05);
   color: inherit; padding: 0 8px; font: 500 12px "Segoe UI Variable", system-ui, sans-serif;
 }
 input[type="number"] { width: 58px; }
 input[type="time"] { width: 96px; }
 input[type="text"] { flex: 1 1 90px; }
 input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+select { border-color: var(--line-input); }
 input[type="time"]::-webkit-calendar-picker-indicator, input[type="number"]::-webkit-inner-spin-button { filter: invert(.85); }
 .row .primary { height: 30px; padding: 0 14px; }
 .days { display: flex; gap: 4px; flex-basis: 100%; }
@@ -214,7 +230,7 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="number"]::-we
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* High-contrast modes: the translucent panels and faint borders become solid system colours with a full-strength edge. */
 @media (prefers-contrast: more) {
-  :root { --line: rgba(159, 226, 187, .75); --line-strong: #9fe2bb; --panel: rgba(8, 14, 12, .97); }
+  :root { --line: rgba(159, 226, 187, .75); --line-strong: #9fe2bb; --line-input: #9fe2bb; --panel: rgba(8, 14, 12, .97); }
   #welcome p, #welcome .hint, #welcome .version, .library-note, #library-count, #library-empty, #reminders-empty, #reminders-count, .unit { color: #d3e6dc; }
 }
 @media (forced-colors: active) {

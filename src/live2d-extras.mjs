@@ -101,3 +101,9 @@ export function addLooseFiles(settings, listing = {}, vtube = null) {
   }
   return out
 }
+
+// The files a model cannot be drawn without: its .moc3 and its textures, as its model3.json names them.
+export function requiredFiles(settings) {
+  const files = settings?.FileReferences
+  return [files?.Moc, ...(Array.isArray(files?.Textures) ? files.Textures : [])].filter(file => typeof file === 'string' && file)
+}

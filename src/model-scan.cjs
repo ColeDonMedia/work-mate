@@ -1,12 +1,14 @@
-// Finds avatar models inside a folder the user chose or dropped: .vrm, .glb, .gltf and Live2D .model3.json.
+// Finds avatar models inside a folder the user chose or dropped: .vrm, .glb, .gltf, .fbx, .obj, .dae, .pmx and Live2D .model3.json.
 // It only reads folder listings. It never opens, changes or deletes a file, does not follow symbolic links,
 // and stops at fixed limits, so a drive root cannot keep it busy for long.
 const { basename, dirname, extname, join } = require('node:path')
 const { readdir, realpath } = require('node:fs/promises')
 const { t, tp } = require('./i18n.cjs')
 
-const MODEL_FILE = /\.(vrm|glb|gltf|fbx|obj|dae|model3\.json)$/i
-const ARCHIVE_FILE = /\.(zip|rar|7z|unitypackage)$/i
+const MODEL_FILE = /\.(vrm|glb|gltf|fbx|obj|dae|pmx|model3\.json)$/i
+const ARCHIVE_FILE = /\.(zip|rar|7z|unitypackage(\.gz)?)$/i
+// Pictures and videos work as characters too, but a folder is full of textures: only one given by itself counts.
+const PICTURE_FILE = /\.(png|apng|gif|jpe?g|webp|avif|webm|mp4)$/i
 // Folders that never hold a model the user means to keep.
 const SKIPPED_FOLDERS = new Set(['node_modules', '.git', '$recycle.bin', 'system volume information', '__macosx'])
 const LIMITS = { maxDepth: 10, maxEntries: 200000, maxModels: 1000 }
@@ -15,14 +17,14 @@ const GENERIC_STEMS = new Set(['', 'model', 'model3', 'index', 'main', 'runtime'
 
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
 
-// 'live2d', 'vrm', 'gltf' (.glb and .gltf), 'basic3d' (.fbx, .obj, .dae), 'image' or 'video'.
+// 'live2d', 'vrm', 'gltf' (.glb and .gltf), 'basic3d' (.fbx, .obj, .dae, .pmx), 'image' or 'video'.
 function kindOf(path) {
   const lower = String(path).toLowerCase()
   if (lower.endsWith('.model3.json')) return 'live2d'
   if (lower.endsWith('.vrm')) return 'vrm'
   if (/\.(glb|gltf)$/.test(lower)) return 'gltf'
-  if (/\.(fbx|obj|dae)$/.test(lower)) return 'basic3d' // loads, but without a VRM's face shapes, eyes or built-in motions
-  if (lower.endsWith('.webm')) return 'video'
+  if (/\.(fbx|obj|dae|pmx)$/.test(lower)) return 'basic3d' // loads, but without a VRM's face shapes, eyes or built-in motions
+  if (/\.(webm|mp4)$/.test(lower)) return 'video'
   return 'image'
 }
 
@@ -138,7 +140,7 @@ function describeAdd({
     ? tp(added, 'Added {n} model ({already} already there).', 'Added {n} models ({already} already there).', { already })
     : tp(added, 'Added {n} model.', 'Added {n} models.'))
   else if (!skipped) parts.push(tp(found, 'All {n} model was already in the gallery.', 'All {n} models were already in the gallery.'))
-  if (!found && unpacked.some(item => /\.unitypackage$/i.test(item.name))) parts.push(t('A Unity package keeps its avatar in Unity\'s own format. In Unity, export the avatar as a VRM (with UniVRM) or as an FBX file, then add that file.'))
+  if (!found && unpacked.some(item => /\.unitypackage(\.gz)?$/i.test(item.name))) parts.push(t('A Unity package keeps its avatar in Unity\'s own format. In Unity, export the avatar as a VRM (with UniVRM) or as an FBX file, then add that file.'))
   if (cancelled && found) parts.push(cancelNote)
   if (skipped) parts.push(tp(skipped, '{n} model did not fit; the gallery holds {capacity}. Remove some, then add the folder again.', '{n} models did not fit; the gallery holds {capacity}. Remove some, then add the folder again.', { capacity }))
   if (fresh.length) parts.push(tp(fresh.length, 'Unpacked {n} archive ({size} on disk).', 'Unpacked {n} archives ({size} on disk).', { size: sizeText(fresh.reduce((sum, item) => sum + (item.bytes || 0), 0)) }))
@@ -163,4 +165,4 @@ function describeAdd({
   return parts.join(' ')
 }
 
-module.exports = { scanForModels, kindOf, modelLabel, isArchive, describeAdd, describeProgress, reasonText, sizeText, MODEL_FILE, LIMITS }
+module.exports = { scanForModels, kindOf, modelLabel, isArchive, describeAdd, describeProgress, reasonText, sizeText, MODEL_FILE, PICTURE_FILE, LIMITS }

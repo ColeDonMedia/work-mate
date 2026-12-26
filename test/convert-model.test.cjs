@@ -27,7 +27,7 @@ test('textures are found by lower-case name in sub-folders, shallowest first, pi
   await writeFile(join(root, 'Textures', 'Face.png'), 'y')
   await writeFile(join(root, 'Textures', 'Deep', 'Body.jpg'), 'z')
   await writeFile(join(root, 'Textures', 'script.cs'), 'no')
-  await writeFile(join(root, 'Textures', 'skin.tga'), 'no')
+  await writeFile(join(root, 'Textures', 'skin.dds'), 'no')
   const map = await findTextures(root)
   assert.deepEqual(map, { 'face.png': 'Face.PNG', 'body.jpg': 'Textures/Deep/Body.jpg' })
 })

@@ -8,7 +8,7 @@ const { LIMITS } = require('../src/model-scan.cjs')
 const { createSettings } = require('../src/settings.cjs')
 
 const min = { minWidth: 290, minHeight: 300 }
-const noPrefs = { fps: null, motion: null, animation: null, expression: null, opacity: null, brightness: null, camera: null, backdrop: null, shadow: null, look: null }
+const noPrefs = { fps: null, motion: null, animation: null, expression: null, opacity: null, brightness: null, camera: null, backdrop: null, shadow: null, look: null, effect: null }
 const screens = [{ x: 0, y: 0, width: 1920, height: 1040 }, { x: 1920, y: 0, width: 1280, height: 1024 }]
 
 test('keeps bounds that sit on a display', () => {
@@ -175,18 +175,18 @@ test('removeFromLibrary removes only the listed paths', () => {
 })
 
 test('normalizePrefs keeps valid values and turns everything else into "not chosen"', () => {
-  assert.deepEqual(normalizePrefs({ fps: 24, motion: false, animation: 'shapeweld:wave', expression: 'happy', opacity: 0.5, brightness: 1.3, camera: 'bust', backdrop: null, shadow: null, look: null }),
-    { fps: 24, motion: false, animation: 'shapeweld:wave', expression: 'happy', opacity: 0.5, brightness: 1.3, camera: 'bust', backdrop: null, shadow: null, look: null })
+  assert.deepEqual(normalizePrefs({ fps: 24, motion: false, animation: 'shapeweld:wave', expression: 'happy', opacity: 0.5, brightness: 1.3, camera: 'bust', backdrop: null, shadow: null, look: null, effect: null }),
+    { fps: 24, motion: false, animation: 'shapeweld:wave', expression: 'happy', opacity: 0.5, brightness: 1.3, camera: 'bust', backdrop: null, shadow: null, look: null, effect: null })
   assert.deepEqual(normalizePrefs({ fps: '30' }).fps, 30)
-  for (const bad of [undefined, null, 'x', 5, [], { fps: 60, motion: 'yes', animation: '', expression: 7, opacity: '0.5', brightness: '1.3', camera: 'close', backdrop: null, shadow: null, look: null }]) {
+  for (const bad of [undefined, null, 'x', 5, [], { fps: 60, motion: 'yes', animation: '', expression: 7, opacity: '0.5', brightness: '1.3', camera: 'close', backdrop: null, shadow: null, look: null, effect: null }]) {
     assert.deepEqual(normalizePrefs(bad), noPrefs)
   }
   assert.equal(normalizePrefs({ animation: 'x'.repeat(201) }).animation, null)
 })
 
 test('mergePrefs changes only the fields named in the patch', () => {
-  const current = { fps: 15, motion: true, animation: 'a', expression: 'happy', opacity: 0.75, brightness: 0.7, camera: 'full', backdrop: null, shadow: null, look: null }
-  assert.deepEqual(mergePrefs(current, { expression: 'sad' }), { fps: 15, motion: true, animation: 'a', expression: 'sad', opacity: 0.75, brightness: 0.7, camera: 'full', backdrop: null, shadow: null, look: null })
+  const current = { fps: 15, motion: true, animation: 'a', expression: 'happy', opacity: 0.75, brightness: 0.7, camera: 'full', backdrop: null, shadow: null, look: null, effect: null }
+  assert.deepEqual(mergePrefs(current, { expression: 'sad' }), { fps: 15, motion: true, animation: 'a', expression: 'sad', opacity: 0.75, brightness: 0.7, camera: 'full', backdrop: null, shadow: null, look: null, effect: null })
   assert.deepEqual(mergePrefs(current, { opacity: 0.5 }), { ...current, opacity: 0.5 })
   assert.equal(mergePrefs(current, { opacity: null }).opacity, null)
   assert.equal(mergePrefs(current, { fps: 30 }).opacity, 0.75, 'a patch that does not name opacity leaves it alone')
@@ -194,21 +194,21 @@ test('mergePrefs changes only the fields named in the patch', () => {
   assert.equal(mergePrefs(current, { brightness: null }).brightness, null)
   assert.equal(mergePrefs(current, { opacity: 0.5 }).brightness, 0.7, 'a patch that does not name brightness leaves it alone')
   assert.equal(mergePrefs(current, { brightness: 0.7 }).opacity, 0.75, 'and brightness does not touch opacity')
-  assert.deepEqual(mergePrefs(current, { camera: 'bust', backdrop: null, shadow: null, look: null }), { ...current, camera: 'bust', backdrop: null, shadow: null, look: null })
-  assert.equal(mergePrefs(current, { camera: 'sideways', backdrop: null, shadow: null, look: null }).camera, null, 'a value that is not a framing is "not chosen"')
+  assert.deepEqual(mergePrefs(current, { camera: 'bust', backdrop: null, shadow: null, look: null, effect: null }), { ...current, camera: 'bust', backdrop: null, shadow: null, look: null, effect: null })
+  assert.equal(mergePrefs(current, { camera: 'sideways', backdrop: null, shadow: null, look: null, effect: null }).camera, null, 'a value that is not a framing is "not chosen"')
   assert.equal(mergePrefs(current, { brightness: 1.3 }).camera, 'full', 'a patch that does not name the camera leaves it alone')
-  assert.deepEqual(mergePrefs(current, { animation: null, expression: null }), { fps: 15, motion: true, animation: null, expression: null, opacity: 0.75, brightness: 0.7, camera: 'full', backdrop: null, shadow: null, look: null })
+  assert.deepEqual(mergePrefs(current, { animation: null, expression: null }), { fps: 15, motion: true, animation: null, expression: null, opacity: 0.75, brightness: 0.7, camera: 'full', backdrop: null, shadow: null, look: null, effect: null })
   assert.deepEqual(mergePrefs(undefined, { fps: 30 }), { ...noPrefs, fps: 30 })
   assert.deepEqual(mergePrefs(current, undefined), current)
 })
 
 test('savedCharacters carries each character\'s prefs and repairs bad ones', () => {
   const saved = savedCharacters({ characters: [
-    { path: 'a', prefs: { fps: 30, motion: false, animation: 'library:x', expression: 'happy', opacity: 0.9, brightness: 1.3, camera: 'bust', backdrop: null, shadow: null, look: null } },
+    { path: 'a', prefs: { fps: 30, motion: false, animation: 'library:x', expression: 'happy', opacity: 0.9, brightness: 1.3, camera: 'bust', backdrop: null, shadow: null, look: null, effect: null } },
     { path: 'b', prefs: { fps: 99, animation: 12 } },
     { path: 'c' },
   ] })
-  assert.deepEqual(saved[0].prefs, { fps: 30, motion: false, animation: 'library:x', expression: 'happy', opacity: 0.9, brightness: 1.3, camera: 'bust', backdrop: null, shadow: null, look: null })
+  assert.deepEqual(saved[0].prefs, { fps: 30, motion: false, animation: 'library:x', expression: 'happy', opacity: 0.9, brightness: 1.3, camera: 'bust', backdrop: null, shadow: null, look: null, effect: null })
   assert.deepEqual(saved[1].prefs, noPrefs)
   assert.deepEqual(saved[2].prefs, noPrefs)
 })
@@ -217,28 +217,28 @@ test('a settings file with prefs survives a save and reload and carries the vers
   const path = join(await mkdtemp(join(tmpdir(), 'mate-')), 'settings.json')
   const first = createSettings(path, { version: SETTINGS_VERSION })
   await first.load()
-  await first.update({ characters: [{ path: 'a.vrm', bounds: null, zoom: 1, prefs: { fps: 24, motion: true, animation: '2', expression: 'happy', opacity: 0.5, brightness: 0.7, camera: 'bust', backdrop: null, shadow: null, look: null } }] })
+  await first.update({ characters: [{ path: 'a.vrm', bounds: null, zoom: 1, prefs: { fps: 24, motion: true, animation: '2', expression: 'happy', opacity: 0.5, brightness: 0.7, camera: 'bust', backdrop: null, shadow: null, look: null, effect: null } }] })
   const onDisk = JSON.parse(await readFile(path, 'utf8'))
   assert.equal(onDisk.version, SETTINGS_VERSION)
   const second = createSettings(path, { version: SETTINGS_VERSION })
   await second.load()
   assert.deepEqual(savedCharacters({ characters: second.get('characters') })[0].prefs,
-    { fps: 24, motion: true, animation: '2', expression: 'happy', opacity: 0.5, brightness: 0.7, camera: 'bust', backdrop: null, shadow: null, look: null })
+    { fps: 24, motion: true, animation: '2', expression: 'happy', opacity: 0.5, brightness: 0.7, camera: 'bust', backdrop: null, shadow: null, look: null, effect: null })
 })
 
 test('a settings file from before the opacity setting loads with opacity "not chosen"', () => {
   const saved = savedCharacters({ characters: [{ path: 'a.vrm', zoom: 1.5, prefs: { fps: 24, motion: true, animation: '2', expression: 'happy' } }] })
-  assert.deepEqual(saved[0].prefs, { fps: 24, motion: true, animation: '2', expression: 'happy', opacity: null, brightness: null, camera: null, backdrop: null, shadow: null, look: null })
+  assert.deepEqual(saved[0].prefs, { fps: 24, motion: true, animation: '2', expression: 'happy', opacity: null, brightness: null, camera: null, backdrop: null, shadow: null, look: null, effect: null })
 })
 
 test('a settings file from before the brightness setting loads with brightness "not chosen" and keeps its opacity', () => {
   const saved = savedCharacters({ characters: [{ path: 'a.vrm', zoom: 1, prefs: { fps: 24, motion: true, animation: '2', expression: 'happy', opacity: 0.5 } }] })
-  assert.deepEqual(saved[0].prefs, { fps: 24, motion: true, animation: '2', expression: 'happy', opacity: 0.5, brightness: null, camera: null, backdrop: null, shadow: null, look: null })
+  assert.deepEqual(saved[0].prefs, { fps: 24, motion: true, animation: '2', expression: 'happy', opacity: 0.5, brightness: null, camera: null, backdrop: null, shadow: null, look: null, effect: null })
 })
 
 test('a settings file from before the camera setting loads with the camera "not chosen" and keeps brightness', () => {
   const saved = savedCharacters({ characters: [{ path: 'a.vrm', zoom: 1, prefs: { fps: 24, motion: true, animation: '2', expression: 'happy', opacity: 0.5, brightness: 1.3 } }] })
-  assert.deepEqual(saved[0].prefs, { fps: 24, motion: true, animation: '2', expression: 'happy', opacity: 0.5, brightness: 1.3, camera: null, backdrop: null, shadow: null, look: null })
+  assert.deepEqual(saved[0].prefs, { fps: 24, motion: true, animation: '2', expression: 'happy', opacity: 0.5, brightness: 1.3, camera: null, backdrop: null, shadow: null, look: null, effect: null })
 })
 
 test('spawnSpot puts gallery characters right of the gallery, each a little lower and further along', () => {

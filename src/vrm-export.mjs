@@ -2,9 +2,9 @@
 // The model is turned to face +Z and scaled to metres if it clearly is not, because that is what a VRM must be.
 import { Box3, Float32BufferAttribute, Group, Quaternion, Scene, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
-import { mapHumanoid } from './humanoid-map.mjs'
+import { mapHumanoid, REQUIRED } from './humanoid-map.mjs'
 import { mapExpressions, synthesizeMoods } from './vrm-expressions.mjs'
-import { findSpringChains, SPRING_SETTINGS } from './vrm-springs.mjs'
+import { findSpringChains, namedChains, SPRING_SETTINGS } from './vrm-springs.mjs'
 
 // -> { complete, missing, bones } without exporting: the check the gallery makes before offering the conversion.
 export function inspectSkeleton(root) {
@@ -24,10 +24,11 @@ function objectsHaveSkin(root) {
 }
 
 // `nodes` may carry the person's own picks for bones the names did not settle (vrmName -> Object3D).
-export async function exportVRM(root, { title = 'Avatar', nodes: picks = {} } = {}) {
+// `colliders` ({ bone, shape } from the model's maker) and `follows` ({ bone, source, weight }) come from a .pmx.
+export async function exportVRM(root, { title = 'Avatar', nodes: picks = {}, mapped = null, toon = new Map(), physics = [], colliders: own = [], follows = [] } = {}) {
   const found = inspectSkeleton(root)
-  const humanNodes = { ...found.nodes, ...picks }
-  const missing = found.missing.filter(name => !humanNodes[name])
+  const humanNodes = { ...(mapped ?? found.nodes), ...picks } // `mapped`: a complete map from the model's maker replaces the guess
+  const missing = REQUIRED.filter(name => !humanNodes[name])
   if (missing.length) { const error = new Error('Missing bones: ' + missing.join(', ')); error.missing = missing; throw error }
 
   // The model is moved into a scene of its own (turned and scaled there), so pass one the caller is finished with.
@@ -51,17 +52,41 @@ export async function exportVRM(root, { title = 'Avatar', nodes: picks = {} } = 
   const mixedMoods = synthesizeMoods(morphNames, expressionMap)
   pruneMorphs(root, new Set([...Object.values(expressionMap).flat(), ...Object.values(mixedMoods).flat().map(([name]) => name)])) // face shapes nothing uses only make the file bigger
   const height = new Box3().setFromObject(scene).getSize(new Vector3()).y || 1.6 // metres, after scaling
-  const colliders = bodyColliders(humanNodes, height, holder.scale.x)
+  const colliders = own.length ? own : bodyColliders(humanNodes, height, holder.scale.x)
 
   shrinkTextures(root)
   const allMeshes = []
   root.traverse(node => { if (node.isMesh) allMeshes.push(node) })
   const allBones = []
   root.traverse(node => { if (node.isBone) allBones.push(node) })
-  const springChains = findSpringChains(allBones.map(node => ({ name: node.name, parent: allBones.indexOf(node.parent) })), Object.values(humanNodes).map(node => allBones.indexOf(node)))
+  const boneList = allBones.map(node => ({ name: node.name, original: node.userData?.name, parent: allBones.indexOf(node.parent) }))
+  const humanIndices = Object.values(humanNodes).map(node => allBones.indexOf(node))
+  // What the model's maker set to sway is used whole; only without it is it guessed from bone names.
+  const made = namedChains(boneList, physics, humanIndices)
+  const springChains = made.length ? made : findSpringChains(boneList, humanIndices)
 
   const exporter = new GLTFExporter()
+  // three-vrm draws only the first third of an outlined piece whose triangles are not indexed (FBX pieces usually are not).
+  root.traverse(node => {
+    const geometry = node.isMesh ? node.geometry : null
+    if (geometry && !geometry.index && [node.material].flat().some(material => toon.get(material)?.outline)) {
+      geometry.setIndex(Array.from({ length: geometry.attributes.position.count }, (_, i) => i))
+    }
+  })
+  const unityToon = new Map() // exported material -> its Unity toon settings, with the shade picture already written
   exporter.register(writer => ({
+    async writeMaterialAsync(material, materialDef) {
+      const settings = toon.get(material)
+      if (!settings) return
+      const map = settings.shade?.map
+      let shadeMap
+      if (map && map !== 'main') {
+        shadeMap = { index: await writer.processTextureAsync(map) }
+        writer.applyTextureTransform(shadeMap, map)
+      }
+      const matcap = settings.matcap ? { index: await writer.processTextureAsync(settings.matcap) } : undefined
+      unityToon.set(materialDef, { ...settings, shadeMap, matcap })
+    },
     afterParse() {
       const json = writer.json
       const index = object => writer.nodeMap.get(object)
@@ -105,32 +130,76 @@ export async function exportVRM(root, { title = 'Avatar', nodes: picks = {} } = 
       writer.extensionsUsed.VRMC_vrm = true
       const springs = springChains.map(chain => ({ name: chain.name, chain, joints: chain.joints.map(i => index(allBones[i])) }))
         .filter(spring => spring.joints.every(joint => joint !== undefined))
-        .map(({ name, chain, joints }) => ({ name, joints: joints.map(node => ({ node, hitRadius: 0.02, gravityDir: [0, -1, 0], ...SPRING_SETTINGS[chain.kind] })) }))
+        .map(({ name, chain, joints }) => ({
+          name,
+          collide: chain.collide ?? true,
+          solids: chain.solids,
+          joints: joints.map((node, i) => ({ node, hitRadius: chain.hitRadius ?? 0.02, gravityDir: [0, chain.up ? 1 : -1, 0], ...(chain.settings ?? SPRING_SETTINGS[chain.kind]), ...chain.each?.[i] })),
+        }))
       if (springs.length) {
-        const shapes = colliders.map(c => ({ node: index(c.bone), shape: c.shape })).filter(c => c.node !== undefined)
-        json.extensions.VRMC_springBone = { specVersion: '1.0', springs: shapes.length ? springs.map(spring => ({ ...spring, colliderGroups: [0] })) : springs }
-        if (shapes.length) json.extensions.VRMC_springBone.colliders = shapes, json.extensions.VRMC_springBone.colliderGroups = [{ name: 'body', colliders: shapes.map((_, i) => i) }]
+        const shapes = colliders.map(c => ({ node: index(c.bone), shape: c.shape }))
+        const kept = shapes.filter(c => c.node !== undefined)
+        // Chains that avoid the same shapes share a group. A chain with no list of its own avoids all of them.
+        const groups = [], seen = new Map()
+        const group = solids => {
+          const list = (solids ?? shapes.map((_, i) => i)).map(i => kept.indexOf(shapes[i])).filter(i => i >= 0)
+          if (!list.length) return undefined
+          const key = list.join()
+          if (!seen.has(key)) { seen.set(key, groups.length); groups.push({ name: groups.length ? `body ${groups.length + 1}` : 'body', colliders: list }) }
+          return seen.get(key)
+        }
+        const written = springs.map(({ collide, solids, ...spring }) => {
+          const n = collide ? group(solids) : undefined
+          return n === undefined ? spring : { ...spring, colliderGroups: [n] }
+        })
+        json.extensions.VRMC_springBone = { specVersion: '1.0', springs: written }
+        if (kept.length) json.extensions.VRMC_springBone.colliders = kept
+        if (groups.length) json.extensions.VRMC_springBone.colliderGroups = groups
         writer.extensionsUsed.VRMC_springBone = true
+      }
+      for (const { bone, source, weight } of follows) {
+        if (index(bone) === undefined || index(source) === undefined) continue
+        const node = json.nodes[index(bone)]
+        node.extensions = { ...node.extensions, VRMC_node_constraint: { specVersion: '1.0', constraint: { rotation: { source: index(source), weight } } } }
+        writer.extensionsUsed.VRMC_node_constraint = true
       }
       // A toon look: lit colour is the picture, shaded colour is the same picture a little darker.
       const mtoon = (json.materials ?? []).length > 0
       for (const material of json.materials ?? []) {
         const base = material.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1, 1]
         const texture = material.pbrMetallicRoughness?.baseColorTexture
+        const { shade, shadeMap, outline, shift = -0.1, toony = 0.85, matcap } = unityToon.get(material) ?? {}
         material.extensions = { ...material.extensions, VRMC_materials_mtoon: {
           specVersion: '1.0',
-          // Always scaled by the material's own colour: a grey hoodie on a white picture must shade darker than it lights, or
-          // the lit side looks dim and the underside looks bright (it read as lit from below).
-          shadeColorFactor: [base[0] * 0.78, base[1] * 0.74, base[2] * 0.82],
-          ...(texture ? { shadeMultiplyTexture: { index: texture.index } } : {}),
-          shadingToonyFactor: 0.85,
-          shadingShiftFactor: -0.1,
+          ...shadeSettings(shade, shadeMap, base, texture),
+          shadingToonyFactor: toony,
+          shadingShiftFactor: shift,
+          ...(matcap ? { matcapTexture: matcap, matcapFactor: [1, 1, 1] } : {}),
+          ...(outline ? { outlineWidthMode: outline.screen ? 'screenCoordinates' : 'worldCoordinates', outlineWidthFactor: outline.width, outlineColorFactor: outline.color, outlineLightingMixFactor: 0 } : {}),
         } }
       }
       if (mtoon) writer.extensionsUsed.VRMC_materials_mtoon = true
     },
   }))
   return await new Promise((resolve, reject) => exporter.parse(scene, resolve, reject, { binary: true, onlyVisible: false, trs: false, maxTextureSize: 2048 }))
+}
+
+// The dark side of a material: Unity's own shade when it was noted, otherwise the same picture a little darker.
+function shadeSettings(shade, shadeMap, base, texture) {
+  if (!shade) {
+    return {
+      // Always scaled by the material's own colour: a grey hoodie on a white picture must shade darker than it lights, or
+      // the lit side looks dim and the underside looks bright (it read as lit from below).
+      shadeColorFactor: [base[0] * 0.78, base[1] * 0.74, base[2] * 0.82],
+      ...(texture ? { shadeMultiplyTexture: { index: texture.index } } : {}),
+    }
+  }
+  const map = shade.map === 'main' ? texture : shadeMap
+  return {
+    // A strength under 1 lets some of the lit colour through, as the Unity shader does.
+    shadeColorFactor: shade.color.map((value, i) => base[i] * (1 - shade.strength) + (shade.tint ? base[i] : 1) * value * shade.strength),
+    ...(map ? { shadeMultiplyTexture: map } : {}),
+  }
 }
 
 // Pictures without see-through parts are stored as JPEG, which is far smaller than PNG for painted textures. A picture used by any

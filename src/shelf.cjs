@@ -7,7 +7,8 @@ const { stat, mkdir, writeFile, rm } = require('node:fs/promises')
 const { collectModels, galleryItems } = require('./gallery.cjs')
 const { describeAdd, describeProgress, kindOf } = require('./model-scan.cjs')
 const { mergeIntoLibrary, removeFromLibrary, placeAt, spawnSpot, MAX_LIBRARY } = require('./window-state.cjs')
-const { textureRoot, findTextures, saveVrm } = require('./convert-model.cjs')
+const { textureRoot, findTextures, readUnityNotes, saveVrm } = require('./convert-model.cjs')
+const { createAutoConvert } = require('./auto-convert.cjs')
 const { readVrmThumbnail, squareOf } = require('./vrm-thumbnail.cjs')
 const { t, tp } = require('./i18n.cjs')
 
@@ -80,6 +81,46 @@ function createShelf(deps) {
     }).catch(() => {})
   }
 
+  let converting = false
+  // The one conversion, used by the button and by the automatic pass after unpacking (`auto`).
+  async function makeReady(path, picks, auto = false) {
+    converting = true
+    try {
+      const root = textureRoot(path, unpackedRoot)
+      const textures = await findTextures(root)
+      const unity = await readUnityNotes(path, unpackedRoot)
+      const clean = {}
+      if (picks && typeof picks === 'object') for (const [bone, name] of Object.entries(picks)) if (typeof name === 'string' && name) clean[String(bone).slice(0, 40)] = name.slice(0, 200)
+      const result = await previewer.convert({ path, root, textures, picks: clean, unity, auto })
+      if (result.needs) return { status: 'needs', missing: result.needs.missing, bones: result.needs.bones }
+      if (result.skip) return { status: 'skip' }
+      if (!result.bytes) {
+        log('convert-failed', `${path}: ${result.error ?? 'no result'}`)
+        return { status: 'failed', notice: result.error ? t('This model could not be made ready: {reason}', { reason: result.error }) : t('This model could not be converted.') }
+      }
+      const out = await saveVrm(convertedDir, path.split(/[\\/]/).pop(), result.bytes)
+      const added = await addPaths([out])
+      const name = out.split(/[\\/]/).pop()
+      const notice = !added.added ? added.notice
+        : result.dropped ? t('Made “{name}” ready to use, but some pictures could not be read, so it may look plain.', { name }) : t('Made “{name}” ready to use. It is in the list now.', { name })
+      return { status: 'done', path: out, notice }
+    } catch (error) {
+      log('convert-failed', `${path}: ${error?.stack ?? error}`)
+      return { status: 'failed', notice: t('This model could not be converted.') }
+    } finally {
+      converting = false
+    }
+  }
+
+  const autoConvert = createAutoConvert({
+    unpackedRoot, convertedDir, settings, library, say, log,
+    readNotes: path => readUnityNotes(path, unpackedRoot),
+    exists: isFile,
+    busy: () => converting || !!previewer.state?.().running,
+    convert: path => makeReady(path, null, true),
+    add: paths => addPaths(paths),
+  })
+
   // Takes what collectModels found into the library (after the models already there) and says what happened.
   async function addModels(found) {
     const merged = mergeIntoLibrary(library(), found.models)
@@ -93,6 +134,7 @@ function createShelf(deps) {
       refresh()
       embedPortraits(merged.list.slice(-merged.added))
     }
+    autoConvert.consider(found.models)
     return { notice, added: merged.added, found: found.models.length }
   }
   // Zip and rar files are unpacked on the way; the status line says which one and how far it is.
@@ -113,11 +155,15 @@ function createShelf(deps) {
   }
 
   async function startPreviews() {
+    if (converting) { // both use the one hidden window
+      say(t('Another model is being made ready. Wait for it to finish.'))
+      return { running: false }
+    }
     const items = (await galleryItems(library(), { thumbsDir, thumbName, base })).filter(item => !item.thumb && !item.missing)
     if (!items.length) return { running: false }
     previewer.start(items.map(item => ({ path: item.path, kind: item.kind, name: item.name }))).then(result => {
       const parts = [tp(result.total, 'Made {made} of {n} preview.', 'Made {made} of {n} previews.', { made: result.done - result.failed })]
-      if (result.failed) parts.push(tp(result.failed, '{n} could not be made.', '{n} could not be made.'))
+      if (result.failed) parts.push(tp(result.failed, '{n} could not be made.', '{n} could not be made.'), t('To check one, add it to the desktop.'))
       if (result.skipped) parts.push(tp(result.skipped, '{n} Live2D model was skipped.', '{n} Live2D models were skipped.')) // the note under it says why
       say(parts.join(' '))
     }).catch(error => log('preview-error', error?.stack ?? error))
@@ -244,35 +290,11 @@ function createShelf(deps) {
   })
   // Turns an FBX or plain GLB in the list into a VRM (written into the app's own folder) and adds it. `picks` are the person's own bone
   // choices after a first try said which bones it could not match. -> { status: 'done' | 'needs' | 'failed', ... }
-  let converting = false
   reply('shelf-convert', async (path, picks) => {
-    if (typeof path !== 'string' || !library().includes(path) || !/\.(fbx|glb|gltf)$/i.test(path)) return { status: 'failed', notice: t('Only an FBX or GLB model in the list can be made ready to use.') }
+    if (typeof path !== 'string' || !library().includes(path) || !/\.(fbx|glb|gltf|pmx)$/i.test(path)) return { status: 'failed', notice: t('Only an FBX, GLB or PMX model in the list can be made ready to use.') }
     if (!convertedDir) return { status: 'failed', notice: t('This model could not be converted.') }
     if (converting) return { status: 'failed', notice: t('Another model is being made ready. Wait for it to finish.') }
-    converting = true
-    try {
-      const root = textureRoot(path, unpackedRoot)
-      const textures = await findTextures(root)
-      const clean = {}
-      if (picks && typeof picks === 'object') for (const [bone, name] of Object.entries(picks)) if (typeof name === 'string' && name) clean[String(bone).slice(0, 40)] = name.slice(0, 200)
-      const result = await previewer.convert({ path, root, textures, picks: clean })
-      if (result.needs) return { status: 'needs', missing: result.needs.missing, bones: result.needs.bones }
-      if (!result.bytes) {
-        log('convert-failed', `${path}: ${result.error ?? 'no result'}`)
-        return { status: 'failed', notice: result.error ? t('This model could not be made ready: {reason}', { reason: result.error }) : t('This model could not be converted.') }
-      }
-      const out = await saveVrm(convertedDir, path.split(/[\\/]/).pop(), result.bytes)
-      const added = await addPaths([out])
-      const name = out.split(/[\\/]/).pop()
-      const notice = !added.added ? added.notice
-        : result.dropped ? t('Made “{name}” ready to use, but some pictures could not be read, so it may look plain.', { name }) : t('Made “{name}” ready to use. It is in the list now.', { name })
-      return { status: 'done', path: out, notice }
-    } catch (error) {
-      log('convert-failed', `${path}: ${error?.stack ?? error}`)
-      return { status: 'failed', notice: t('This model could not be converted.') }
-    } finally {
-      converting = false
-    }
+    return makeReady(path, picks)
   })
   reply('shelf-spawn', paths => spawn(paths))
   reply('shelf-previews-start', startPreviews)

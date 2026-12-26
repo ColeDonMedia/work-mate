@@ -4,16 +4,19 @@
 // Nothing here writes, moves or deletes a person's file. Zip and rar files are unpacked by the `unpack` function it is
 // given (unpack.cjs), into the app's own folder; the person's archive is only read.
 const { stat, realpath } = require('node:fs/promises')
-const { join } = require('node:path')
-const { scanForModels, isArchive, kindOf, modelLabel, MODEL_FILE, LIMITS } = require('./model-scan.cjs')
+const { join, dirname, relative } = require('node:path')
+const { scanForModels, isArchive, kindOf, modelLabel, MODEL_FILE, PICTURE_FILE, LIMITS } = require('./model-scan.cjs')
 
 const MAX_INPUTS = 50 // folders and files looked at in one go
 const UNPACK_BUDGET = 8 * 1024 * 1024 * 1024 // disk the archives of one add may use between them
+const SHADER_FOLDER = /shader/i
 const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
 
 // `paths` are what was chosen or dropped: folders are searched, model files are taken as they are, zip and rar files
-// (given directly or found inside a folder) are unpacked and searched, and anything else is ignored. A 7z file, or an
-// archive inside an unpacked archive, is counted as left out. Without `unpack` every archive is left out.
+// (given directly or found inside a folder) are unpacked and searched, a picture or video counts only when given
+// itself, and anything else is ignored. A 7z file, or an
+// archive inside an unpacked archive (other than a Unity package in a zip or rar), is counted as left out. Without
+// `unpack` every archive is left out.
 // options: { unpack(path, { index, total, budgetBytes, onProgress }), onProgress(state) }
 // -> { models: [real path], folders, archives (left out), loose: [other files], stopped, tooDeep,
 //      unpacked: [{ name, files, bytes, models, reused }], unpackFailures: [{ name, code, detail }], skippedFiles, cancelled (archives not unpacked because the person cancelled) }
@@ -38,7 +41,7 @@ async function collectModels(paths, { unpack = null, onProgress = () => {} } = {
       result.stopped ??= found.stopped
       result.tooDeep += found.tooDeep
       for (const file of found.archiveFiles) archives.add(file)
-    } else if (info.isFile() && MODEL_FILE.test(path)) {
+    } else if (info.isFile() && (MODEL_FILE.test(path) || PICTURE_FILE.test(path))) {
       models.add(path)
     } else if (info.isFile() && isArchive(path)) {
       archives.add(path)
@@ -49,7 +52,7 @@ async function collectModels(paths, { unpack = null, onProgress = () => {} } = {
 
   const todo = []
   for (const file of [...archives].sort(byName)) {
-    if (unpack && /\.(zip|rar|unitypackage)$/i.test(file)) todo.push(file)
+    if (unpack && /\.(zip|rar|unitypackage(\.gz)?)$/i.test(file)) todo.push(file)
     else leftOut.add(file)
   }
   let budget = UNPACK_BUDGET
@@ -77,13 +80,22 @@ async function collectModels(paths, { unpack = null, onProgress = () => {} } = {
     let count = 0
     try {
       const found = await scanForModels(done.dir, { maxModels: Math.max(0, LIMITS.maxModels - models.size) })
+      // A Unity package also carries its shaders' demo shapes and props; those are not the avatar.
+      const unity = /\.unitypackage(\.gz)?$/i.test(file)
       for (const model of found.models) {
+        if (unity && SHADER_FOLDER.test(dirname(relative(found.root, model.path)))) continue
         if (!models.has(model.path)) count++
         models.add(model.path)
       }
       result.stopped ??= found.stopped
       result.tooDeep += found.tooDeep
-      for (const nested of found.archiveFiles) leftOut.add(nested) // no archives inside archives
+      // No archives inside archives, except a Unity package in a zip or rar: that is how avatars are usually sold. It joins
+      // the queue (this loop picks it up), and nothing inside it is opened in turn.
+      const inPackage = /\.unitypackage(\.gz)?$/i.test(file)
+      for (const nested of found.archiveFiles) {
+        if (!inPackage && /\.unitypackage(\.gz)?$/i.test(nested)) todo.push(nested)
+        else leftOut.add(nested)
+      }
     } catch {
       result.unpackFailures.push({ name: done.name, code: 'failed', detail: 'scan' })
       continue

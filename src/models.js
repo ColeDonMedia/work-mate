@@ -15,6 +15,8 @@ import { bustFrame, waistFrame, normalizeFraming, placement, turnAbout, wrapTurn
 import { regionFromHead } from './hit-regions.mjs'
 import { easeToward } from './expression-match.mjs'
 import { findSwayBones, swayAngles } from './extra-sway.mjs'
+import { listParts, applyParts, togglePart, hiddenIds } from './parts.mjs'
+import { lightRig } from './light-rig.mjs'
 
 // Seconds one animation takes to blend into the next.
 const FADE = 0.4
@@ -74,6 +76,9 @@ async function loadPlain(url, format) {
   if (format === 'fbx') {
     const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js')
     object = await new FBXLoader().loadAsync(url)
+  } else if (format === 'pmx') {
+    const { loadPMX } = await import('./pmx-load.mjs')
+    object = (await loadPMX(url)).root
   } else if (format === 'obj') {
     const { OBJLoader } = await import('three/addons/loaders/OBJLoader.js')
     object = await new OBJLoader().loadAsync(url)
@@ -86,7 +91,7 @@ async function loadPlain(url, format) {
 
 // `antialias` smooths the model's edges; it can only be chosen here, so a change of quality loads the model again.
 // The picture's size is set by draw(): the caller passes the pixel size it wants, so the pixel ratio stays 1.
-// `format` is 'fbx', 'obj' or 'dae' for a model that is not glTF (loaded plainly: no face shapes or built-in motions).
+// `format` is 'fbx', 'obj', 'dae' or 'pmx' for a model that is not glTF (loaded plainly: no face shapes or built-in motions).
 // `triangleRatio` is the share of triangles to keep (see detail.cjs); 1 keeps them all.
 export async function load3D(url, requireVrm, { textureCap = 1024, antialias = false, triangleRatio = 1, format = null, onProgress } = {}) {
   const renderer = new WebGLRenderer({ alpha: true, antialias, powerPreference: 'low-power' })
@@ -143,7 +148,9 @@ export async function load3D(url, requireVrm, { textureCap = 1024, antialias = f
     }))]
     if (vrm) {
       motions.push({ name: T('Gentle idle'), preset: false }, { name: T('Wave'), preset: true },
-        { name: T('Cheer'), preset: 'cheer' }, { name: T('Stretch'), preset: 'stretch' }, { name: T('Nod'), preset: 'nod' })
+        { name: T('Cheer'), preset: 'cheer' }, { name: T('Stretch'), preset: 'stretch' }, { name: T('Nod'), preset: 'nod' }, { name: T('Jump'), preset: 'jump' },
+        { name: T('Bow'), preset: 'bow' }, { name: T('Clap'), preset: 'clap' }, { name: T('Shrug'), preset: 'shrug' },
+        { name: T('Think'), preset: 'think' }, { name: T('Look around'), preset: 'look' }, { name: T('Dance'), preset: 'dance' })
     }
     // A VRM with no clips of its own starts in the gentle idle instead of a stiff rest pose.
     const idleIndex = vrm && !gltf.animations.length ? motions.findIndex(motion => motion.name === 'Gentle idle') : -1
@@ -244,10 +251,10 @@ export async function load3D(url, requireVrm, { textureCap = 1024, antialias = f
     const baseYaw = root.rotation.y, basePosition = root.position.clone()
     let turn = 0
     const scene = new Scene()
-    scene.add(root, new AmbientLight(0xffffff, 1.3))
-    const key = new DirectionalLight(0xffffff, 2.2)
-    key.position.set(2, 4, 4)
-    scene.add(key)
+    const fillLight = new AmbientLight(), key = new DirectionalLight()
+    scene.add(root, fillLight, key)
+    const setLighting = lightRig(root, key, fillLight)
+    setLighting()
     const camera = new PerspectiveCamera(30)
 
     const playVRMA = vrm && (async (url, format, fade = false, scale = null) => {
@@ -324,12 +331,25 @@ export async function load3D(url, requireVrm, { textureCap = 1024, antialias = f
       }
     }
 
+    const parts = listParts(root)
+    applyParts(parts, null)
+
     let width, height
     return {
       view: renderer.domElement,
+      setLighting,
       get animated() { return !!activeClip },
       get animations() { return motions.map(motion => motion.name) },
       defaultAnimation,
+      // The pieces of the model that can be shown or hidden. `applyParts` takes the saved list of hidden ids (null: the
+      // model's own defaults); the two that change something answer with the list to save, or null when refused.
+      get parts() { return parts.map(part => ({ id: part.id, label: part.label, shown: part.shown() })) },
+      applyParts(hidden) { applyParts(parts, hidden) },
+      togglePart(id) { return togglePart(parts, id) ? hiddenIds(parts) : null },
+      showAllParts() { applyParts(parts, []); return [] },
+      // Back to what the model's maker had switched on; `hasOutfit` says whether that differs from showing everything.
+      hasOutfit: parts.some(part => part.hiddenByDefault),
+      originalParts() { applyParts(parts, null) },
       // What the texture limit did: how many textures there were, how many shrank, and the memory they take.
       textureStats: { ...limited, bitmaps: undefined },
       // Triangles before and after the model-detail setting (nothing changes at full detail).
@@ -452,7 +472,10 @@ export async function load3D(url, requireVrm, { textureCap = 1024, antialias = f
     }
   } catch (error) {
     dispose()
-    throw error
+    // Bad numbers inside a file surface as a crash deep in three.js, which says nothing to the person reading it.
+    if (!(error instanceof TypeError || error instanceof RangeError)) throw error
+    console.error(error)
+    throw new Error(t('This model could not be read. The file may be damaged. Try downloading it again.'), { cause: error })
   } finally {
     draco.dispose()
     ktx2.dispose()

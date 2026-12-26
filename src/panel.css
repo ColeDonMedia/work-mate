@@ -1,7 +1,7 @@
 /* Work Mate panel: dark blue-violet to match the Work Mate logo. Large text and focus rings follow the system settings. */
 :root {
   color-scheme: dark; font-family: "Segoe UI Variable", system-ui, sans-serif; color: #eceaff;
-  --bg: #0f1020; --card: #181a33; --line: rgba(160, 150, 255, .25); --accent: #8f86ff; --accent-ink: #0f1020; --muted: #a29fc4; --danger: #ffb4b4; --ok: #9fe2bb;
+  --bg: #0f1020; --card: #181a33; --line: rgba(160, 150, 255, .25); --line-input: rgba(160, 150, 255, .65); --accent: #8f86ff; --accent-ink: #0f1020; --muted: #a29fc4; --danger: #ffb4b4; --ok: #9fe2bb;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -23,7 +23,7 @@ button:hover:not(:disabled) { border-color: var(--accent); }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-input[type="text"], input[type="password"], input[type="url"], textarea, select { background: #0c0d1c; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; width: 100%; }
+input[type="text"], input[type="password"], input[type="url"], textarea, select { background: #0c0d1c; border: 1px solid var(--line-input); border-radius: 8px; padding: 8px 10px; min-width: 0; width: 100%; }
 .row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .grow { flex: 1 1 160px; }
@@ -61,9 +61,11 @@ dd { margin: 2px 0 0; font-size: 20px; font-variant-numeric: tabular-nums; }
 #status { margin: 0; padding: 6px 16px 10px; min-height: 28px; color: var(--ok); font-size: 12px; }
 #status.error { color: var(--danger); }
 @media (prefers-reduced-motion: no-preference) { #arc { transition: stroke-dashoffset .9s linear; } }
+@media (prefers-contrast: more) { :root { --line: rgba(160, 150, 255, .75); --line-input: #8f86ff; } }
 @media (forced-colors: active) { nav button[aria-selected="true"] { border-color: Highlight; } #arc { stroke: Highlight; } .bar i { background: Highlight; } }
 #tour ul { list-style: disc; margin: 0; padding-inline-start: 18px; display: grid; gap: 4px; font-size: 13px; }
 .timerbox { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
 .timerbox h4 { margin: 0; font-size: 13px; }
 .timerbox .field { display: grid; gap: 4px; }
 #answer { white-space: pre-line; } /* keeps the line break before "Done:" and the paragraphs of a summary */
+#agent-step { overflow-wrap: anywhere; }

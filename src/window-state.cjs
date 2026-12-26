@@ -2,6 +2,7 @@
 // The window must overlap a display's work area enough to grab its drag strip, so a layout saved
 // on a monitor that is no longer connected never leaves the window stranded off screen.
 const { normalizeOpacity, normalizeBrightness, normalizeCamera, normalizeBackdrop, normalizeLookPrefs } = require('./view-settings.cjs')
+const { normalizeEffect } = require('./effects.cjs')
 const MIN_VISIBLE_WIDTH = 80
 const MIN_VISIBLE_HEIGHT = 40
 
@@ -50,6 +51,7 @@ function normalizePrefs(value) {
     camera: normalizeCamera(input.camera),
     backdrop: normalizeBackdrop(input.backdrop),
     shadow: typeof input.shadow === 'boolean' ? input.shadow : null,
+    effect: normalizeEffect(input.effect),
   }
 }
 

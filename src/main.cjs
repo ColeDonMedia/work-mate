@@ -1,7 +1,8 @@
 const { app, BrowserWindow, Tray, Menu, Notification, dialog, clipboard, ipcMain, protocol, net, nativeImage, globalShortcut, screen, shell, powerMonitor, safeStorage } = require('electron')
-const { join, dirname, basename, resolve, relative, isAbsolute, sep } = require('node:path')
+const { join, dirname, basename, resolve, relative, isAbsolute, sep, extname } = require('node:path')
 const { readFile, realpath, stat, mkdir, writeFile, rm, rename } = require('node:fs/promises')
 const { existsSync } = require('node:fs')
+const { assetResponse } = require('./asset-response.cjs')
 const { pathToFileURL } = require('node:url')
 const { randomUUID, createHash } = require('node:crypto')
 const os = require('node:os')
@@ -35,6 +36,8 @@ const { collectModels } = require('./gallery.cjs')
 const { isArchive, describeProgress } = require('./model-scan.cjs')
 const { createUnpacker } = require('./unpack.cjs')
 const { readGlbJson, describeVrmMeta, describeVrmParts, aboutDialog } = require('./vrm-meta.cjs')
+const { readParts, writeParts, moveParts } = require('./part-choices.cjs')
+const { readLighting, writeLighting } = require('./lighting.cjs')
 const { locateIn, relocateInList, relocateCharacters, describeNotFound } = require('./relocate.cjs')
 const {
   addToLibrary, removeFromLibrary, normalizeZoom, normalizePrefs, mergePrefs, SETTINGS_VERSION,
@@ -514,6 +517,8 @@ const isRemembered = path => (Array.isArray(settings.get('library')) && settings
 
 function applyRelocation(from, to) {
   const update = { library: relocateInList(settings.get('library'), from, to) }
+  if (settings.get('parts')) update.parts = moveParts(settings.get('parts'), path => (path === from ? to : path))
+  if (settings.get('lighting')) update.lighting = moveParts(settings.get('lighting'), path => (path === from ? to : path))
   if (Array.isArray(settings.get('characters'))) update.characters = relocateCharacters(settings.get('characters'), from, to)
   settings.update(update)
   rename(join(thumbsDir, thumbName(from)), join(thumbsDir, thumbName(to))).catch(() => {})
@@ -542,9 +547,9 @@ async function pickAsset(record, filter, isAvatar = false) {
   return registerAsset(record, result.filePaths[0], isAvatar)
 }
 
-const avatarExtension = /\.(vrm|glb|gltf|fbx|obj|dae|model3\.json|png|apng|gif|jpe?g|webp|avif|webm)$/i
+const avatarExtension = /\.(vrm|glb|gltf|fbx|obj|dae|pmx|model3\.json|png|apng|gif|jpe?g|webp|avif|webm|mp4)$/i
 const avatarFilter = {
-  name: T('Avatar files and archives'), extensions: ['vrm', 'glb', 'gltf', 'fbx', 'obj', 'dae', 'json', 'png', 'apng', 'gif', 'jpg', 'jpeg', 'webp', 'avif', 'webm', 'zip', 'rar', 'unitypackage'],
+  name: T('Avatar files and archives'), extensions: ['vrm', 'glb', 'gltf', 'fbx', 'obj', 'dae', 'pmx', 'json', 'png', 'apng', 'gif', 'jpg', 'jpeg', 'webp', 'avif', 'webm', 'mp4', 'zip', 'rar', 'unitypackage', 'gz'],
 }
 
 // The Cubism Core is the user's own copy. Its path is remembered, and it is read again at start-up.
@@ -752,9 +757,10 @@ app.whenReady().then(async () => {
       const file = await realpath(resolve(root, ...(isAsset ? parts : [type, id, ...parts].filter(Boolean))))
       if (!inside(root, file)) return new Response(null, { status: 404 })
       // Limit model resources to binary and data formats used by the loaders.
-      if (isAsset && !/\.(vrm|vrma|gltf|glb|fbx|obj|mtl|dae|bin|png|apng|gif|jpe?g|webp|avif|webm|ktx2|moc3|json|vmd|psd)$/i.test(file)) { // psd: texture of an FBX being converted (psd.mjs)
+      if (isAsset && !/\.(vrm|vrma|gltf|glb|fbx|obj|mtl|dae|bin|png|apng|gif|jpe?g|webp|avif|webm|mp4|ktx2|moc3|json|vmd|psd|tga|bmp|pmx)$/i.test(file)) { // psd, tga, bmp: textures of an FBX or PMX model (psd.mjs, pmx.mjs)
         return new Response(null, { status: 404 })
       }
+      if (isAsset) return await assetResponse(file)
       return net.fetch(pathToFileURL(file).href)
     } catch {
       return new Response(null, { status: 404 })
@@ -843,6 +849,16 @@ app.whenReady().then(async () => {
     shelf?.refresh()
   })
   handle('get-prefs', record => record.prefs)
+  // The pieces of a model the person has hidden, kept by model file (null when nothing was ever chosen).
+  handle('get-parts', (record, id) => (record.ids.has(id) ? readParts(settings.get('parts'), avatarPaths.get(id)) : null))
+  handle('remember-parts', (record, id, hidden) => {
+    if (record.ids.has(id)) settings.update({ parts: writeParts(settings.get('parts'), avatarPaths.get(id), hidden) })
+  })
+  // How a 3D model is lit, kept by model file (null when nothing was ever chosen).
+  handle('get-lighting', (record, id) => (record.ids.has(id) ? readLighting(settings.get('lighting'), avatarPaths.get(id)) : null))
+  handle('remember-lighting', (record, id, lighting) => {
+    if (record.ids.has(id)) settings.update({ lighting: writeLighting(settings.get('lighting'), avatarPaths.get(id), lighting) })
+  })
   // The chosen quality level and its limits. Read when a model loads; a change is also pushed to every window.
   handle('get-quality', () => renderSettings())
   // The same file again under a new asset id, so a window can load its current model afresh (a change of quality).
@@ -889,7 +905,9 @@ app.whenReady().then(async () => {
       if (shelf.isOpen()) shelf.say(text, true)
     }
     const found = await collectModels(given, { unpack: unpacker.unpack, onProgress })
-    if (found.models.length === 1 && !found.archives && !found.unpackFailures.length && !found.cancelled) return registerAsset(record, found.models[0], true)
+    // A lone model out of a Unity package goes to the gallery instead, which is what makes it ready on its own.
+    const unityModel = found.unpacked.some(item => /\.unitypackage(\.gz)?$/i.test(item.name)) && /\.(fbx|glb)$/i.test(found.models[0] ?? '')
+    if (found.models.length === 1 && !unityModel && !found.archives && !found.unpackFailures.length && !found.cancelled) return registerAsset(record, found.models[0], true)
     const result = await shelf.addModels(found)
     if (found.models.length) {
       shelf.open()

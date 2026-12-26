@@ -436,6 +436,9 @@ async function unpackArchive({ kind, archivePath, destDir, limits = {}, wasmPath
   const maxPath = Math.min(merged.maxPathLength, merged.maxFullPath - destDir.length - 1)
   try {
     if (maxPath < 24) throw new UnpackError('failed', 'path')
+    if (kind === 'unity-notes') { // destDir holds an already unpacked package; the longer half-built name it was planned under set its path limit
+      return await require('./unitypackage.cjs').extractUnityNotes({ archivePath, destDir, limits: merged, maxPath: maxPath - '.partial'.length })
+    }
     if (kind !== 'zip' && kind !== 'rar' && kind !== 'unitypackage') throw new UnpackError('unsupported', String(kind))
     fs.mkdirSync(destDir, { recursive: true })
     const job = { archivePath, destDir, limits: merged, maxPath, budgetBytes, onProgress, wasmPath }

@@ -32,7 +32,7 @@ const has = entry => entries.includes(entry)
 const under = prefix => entries.filter(entry => entry === prefix || entry.startsWith(prefix + '/'))
 
 const needed = [
-  '/src/main.cjs', '/src/shapeweld-motions.cjs', '/src/vrm-meta.cjs', '/src/unpack-core.cjs', '/src/unpack-worker.cjs', '/src/icon.png', '/src/tray.png',
+  '/src/main.cjs', '/src/asset-response.cjs', '/src/shapeweld-motions.cjs', '/src/vrm-meta.cjs', '/src/unpack-core.cjs', '/src/unpack-worker.cjs', '/src/icon.png', '/src/tray.png',
   '/dist/index.html', '/dist/viewer.js', '/dist/licenses/INDEX.txt',
   '/node_modules/fflate/package.json', '/node_modules/node-unrar-js/package.json', '/node_modules/node-unrar-js/dist/js/unrar.wasm',
 ]

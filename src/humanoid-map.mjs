@@ -77,7 +77,9 @@ const depthOf = (bones, i) => { let d = 0; for (let p = bones[i].parent; p >= 0;
 const isUnder = (bones, i, ancestor) => { for (let p = bones[i].parent; p >= 0; p = bones[p].parent) if (p === ancestor) return true; return false }
 
 export function mapHumanoid(bones) {
+  // Shallowest first: hair and clothing can carry their own copy of the skeleton, hung deeper than the real one.
   const found = bones.map((b, i) => ({ i, ...classify(b.name) })).filter(b => b.role)
+    .sort((a, b) => depthOf(bones, a.i) - depthOf(bones, b.i))
   const out = {}
   const put = (name, index) => { if (index !== undefined && !(name in out) && !Object.values(out).includes(index)) out[name] = index }
   const shallowest = list => list.slice().sort((a, b) => depthOf(bones, a.i) - depthOf(bones, b.i))[0]
@@ -88,8 +90,11 @@ export function mapHumanoid(bones) {
   const hipsIndex = out.hips
 
   // A spine chain: the torso bones that sit under the hips, top to bottom by depth. 1 bone -> spine; 2 -> spine, chest; 3+ -> spine, chest, upperChest.
-  const torso = found.filter(b => (b.role === 'torso' || b.role === 'upperChest') && (hipsIndex === undefined || isUnder(bones, b.i, hipsIndex)))
-    .sort((a, b) => depthOf(bones, a.i) - depthOf(bones, b.i))
+  let torso = found.filter(b => (b.role === 'torso' || b.role === 'upperChest') && (hipsIndex === undefined || isUnder(bones, b.i, hipsIndex)))
+  // Where the head hangs from some of them, those are the spine; the others belong to something else.
+  const head = found.find(b => b.role === 'head')
+  const carrying = head ? torso.filter(b => isUnder(bones, head.i, b.i)) : []
+  if (carrying.length) torso = carrying
   if (torso.length) {
     put('spine', torso[0].i)
     if (torso.length === 2) put('chest', torso[1].i)

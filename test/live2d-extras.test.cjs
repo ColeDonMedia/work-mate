@@ -135,3 +135,9 @@ test('empty or odd input gives back the model file unchanged', async () => {
   assert.deepEqual(readVTube({ Hotkeys: 'not a list', FileReferences: { IdleAnimation: 7 } }).idle, '')
   assert.deepEqual(readVTube({ Hotkeys: [null, 5, { Action: 'ToggleExpression' }] }).order, [])
 })
+
+test('requiredFiles lists the moc3 and textures a model cannot do without', async () => {
+  const { requiredFiles } = await extras()
+  assert.deepEqual(requiredFiles({ FileReferences: { Moc: 'a.moc3', Textures: ['t/0.png', 5], Physics: 'p.json' } }), ['a.moc3', 't/0.png'])
+  assert.deepEqual(requiredFiles(null), [])
+})

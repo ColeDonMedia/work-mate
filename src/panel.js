@@ -233,7 +233,7 @@ function showReply(r) {
   if (r.ok && r.confirm) {
     $('agent-step').textContent = r.confirm.text
     $('answer').textContent = t('Waiting for your OK.')
-    $('agent-approve').focus()
+    $('agent-cancel').focus() // a stray Enter must never approve a step
     return
   }
   const done = r.ok && r.actions?.length ? '\n' + t('Done:') + ' ' + r.actions.join('; ') : ''

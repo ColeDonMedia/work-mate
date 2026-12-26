@@ -9,8 +9,22 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { Worker } = require('node:worker_threads')
 const { LIMITS, safeRelativePath } = require('./unpack-core.cjs')
+const { NOTES_FILE } = require('./unity-notes.cjs')
 
 const MARKER = '.matelite-unpacked.json'
+// Raised when the model built from a Unity package's own meshes gets better (2: PhysBones become spring bones). Such a package
+// unpacked by an older version gets a new folder; the old copy and anything made from it stay. FBX characters are reused.
+const UNITY_BUILD = 2
+
+// True when Unity set up one of the copy's own FBX files as a character, which a newer unpack would not change.
+async function hasFbxCharacter(dir) {
+  try {
+    const { models } = JSON.parse(await fs.promises.readFile(path.join(dir, NOTES_FILE), 'utf8'))
+    return Object.values(models).some(model => model.humanoid === true && model.built !== true)
+  } catch {
+    return false
+  }
+}
 const OWN = /^[0-9a-f]{16}(\.partial)?$/
 const STEM_LENGTH = 40
 
@@ -25,7 +39,7 @@ async function sniff(file) {
     if (head.subarray(0, 6).equals(Buffer.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07]))) return 'rar'
     if (head.subarray(0, 6).equals(Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]))) return '7z'
     // A Unity package is a gzip file; the name tells it from any other gzip.
-    if (head[0] === 0x1f && head[1] === 0x8b && /\.unitypackage$/i.test(file)) return 'unitypackage'
+    if (head[0] === 0x1f && head[1] === 0x8b && /\.unitypackage(\.gz)?$/i.test(file)) return 'unitypackage'
     return null
   } catch {
     return null
@@ -36,7 +50,7 @@ async function sniff(file) {
 
 // The folder name an archive unpacks into: its own name without the ending, made safe for Windows.
 function stemOf(fileName) {
-  const clean = fileName.replace(/\.(zip|rar|7z|unitypackage)$/i, '').replace(/[\u0000-\u001f<>:"/\\|?*]/g, '_').trim().slice(0, STEM_LENGTH).replace(/[. ]+$/, '')
+  const clean = fileName.replace(/\.(zip|rar|7z|unitypackage(\.gz)?)$/i, '').replace(/[\u0000-\u001f<>:"/\\|?*]/g, '_').trim().slice(0, STEM_LENGTH).replace(/[. ]+$/, '')
   return clean && safeRelativePath(clean).ok ? clean : 'archive'
 }
 
@@ -99,17 +113,34 @@ function createUnpacker({ root, wasmPath, workerPath = path.join(__dirname, 'unp
     if (kind === '7z') return fail('unsupported', '7z')
     if (!kind) return fail('corrupt', 'format')
 
-    const id = createHash('sha256').update(name.toLowerCase() + '|' + info.size + '|' + Math.floor(info.mtimeMs)).digest('hex').slice(0, 16)
-    const finished = path.join(root, id)
-    const partial = path.join(root, id + '.partial')
+    const idFor = suffix => createHash('sha256').update(name.toLowerCase() + '|' + info.size + '|' + Math.floor(info.mtimeMs) + suffix).digest('hex').slice(0, 16)
     const stem = stemOf(name)
 
-    try { // already unpacked: the marker is written last, so its presence means the copy is whole
-      const marker = JSON.parse(await fs.promises.readFile(path.join(finished, MARKER), 'utf8'))
-      if (marker.dir === stem && (await fs.promises.stat(path.join(finished, stem))).isDirectory()) {
-        return { name, dir: path.join(finished, stem), files: marker.files, bytes: marker.bytes, skipped: marker.skipped ?? 0, reused: true }
+    // The finished copy in folder `id`, or null. The marker is written last, so its presence means the copy is whole.
+    const earlier = async id => {
+      try {
+        const marker = JSON.parse(await fs.promises.readFile(path.join(root, id, MARKER), 'utf8'))
+        const dir = path.join(root, id, stem)
+        if (marker.dir !== stem || !(await fs.promises.stat(dir)).isDirectory()) return null
+        // Unpacked before Unity's notes were kept: read just those now. Nothing already there is touched.
+        if (kind === 'unitypackage' && !fs.existsSync(path.join(dir, NOTES_FILE))) {
+          await runWorker({ kind: 'unity-notes', archivePath, destDir: dir, limits }, () => {})
+        }
+        return { name, dir, files: marker.files, bytes: marker.bytes, skipped: marker.skipped ?? 0, reused: true }
+      } catch {
+        return null
       }
-    } catch {}
+    }
+    let id = idFor('')
+    if (kind === 'unitypackage') {
+      const old = await earlier(id)
+      if (old && await hasFbxCharacter(old.dir)) return old
+      id = idFor('|' + UNITY_BUILD)
+    }
+    const kept = await earlier(id)
+    if (kept) return kept
+    const finished = path.join(root, id)
+    const partial = path.join(root, id + '.partial')
 
     await fs.promises.mkdir(root, { recursive: true })
     await removeOwn(finished) // left over without a marker: not whole

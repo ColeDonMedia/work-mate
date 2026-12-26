@@ -212,6 +212,24 @@ test('collectModels leaves 7z files and archives inside archives alone', async (
   }
 })
 
+test('collectModels opens a Unity package found inside a zip, and nothing deeper', async () => {
+  const box = sandbox()
+  try {
+    const zip = box.make('avatar.zip')
+    const { unpack, calls } = fakeUnpacker(box, {
+      'avatar.zip': { files: ['Booth/Avatar.unitypackage', 'Booth/PSD.zip'] },
+      'Avatar.unitypackage': { files: ['Body/avatar.fbx', '_Shader/ring.fbx', 'extra/again.unitypackage'] },
+    })
+    const result = await collectModels([zip], { unpack })
+    assert.deepEqual(calls.map(call => call.name), ['avatar.zip', 'Avatar.unitypackage'])
+    assert.equal(result.models.length, 1, 'the avatar, not the shader prop')
+    assert.equal(result.archives, 2, 'the inner zip and the package inside the package')
+    assert.deepEqual(result.unpacked.map(item => item.name), ['avatar.zip', 'Avatar.unitypackage'])
+  } finally {
+    box.done()
+  }
+})
+
 test('collectModels counts a model once when it is inside an archive that is also given twice', async () => {
   const box = sandbox()
   try {
@@ -335,4 +353,32 @@ test('collectModels stops opening archives once one is cancelled, keeps what was
   } finally {
     box.done()
   }
+})
+
+test('collectModels leaves out the shader props a Unity package carries, but not the same folders in a zip', async () => {
+  const box = sandbox()
+  try {
+    const pack = box.make('pack.unitypackage.gz')
+    const zip = box.make('props.zip')
+    const { unpack } = fakeUnpacker(box, {
+      'pack.unitypackage.gz': { files: ['Body/avatar.fbx', '_PoiyomiShaders/Assets/ring.fbx', 'StrictMosaicShader/Model/cube.fbx'], bytes: 10 },
+      'props.zip': { files: ['shaders/lamp.fbx'], bytes: 10 },
+    })
+    const result = await collectModels([pack, zip], { unpack })
+    assert.deepEqual(result.models.map(path => path.replace(/^.*[\\/]/, '')).sort(), ['avatar.fbx', 'lamp.fbx'])
+  } finally {
+    box.done()
+  }
+})
+
+test('collectModels takes a picture or video that was given itself, not the ones inside a folder', async () => {
+  const box = sandbox()
+  try {
+    const model = box.make('pack/a.vrm')
+    box.make('pack/texture.png')
+    const picture = box.make('waifu.png'), clip = box.make('loop.webm'), note = box.make('notes.txt')
+    const result = await collectModels([join(box.root, 'pack'), picture, clip, note])
+    assert.deepEqual(result.models.sort(), [model, picture, clip].sort())
+    assert.deepEqual(result.loose, [note])
+  } finally { box.done() }
 })

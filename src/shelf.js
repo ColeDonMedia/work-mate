@@ -36,7 +36,7 @@ const emptyTitle = document.getElementById('empty-title')
 const emptyText = document.getElementById('empty-text')
 const emptyAction = document.getElementById('empty-action')
 
-const KIND_LABEL = { vrm: 'VRM', live2d: 'Live2D', gltf: 'glTF', basic3d: T('3D (basic)'), video: 'WebM', image: T('Image') }
+const KIND_LABEL = { vrm: 'VRM', live2d: 'Live2D', gltf: 'glTF', basic3d: T('3D (basic)'), video: 'WebM/MP4', image: T('Image') }
 const DRAG_START_PX = 6 // how far a press must move before it becomes a drag
 const CONFIRM_ABOVE = 8 // adding or removing more than this many at once asks for a second press
 const CONFIRM_MS = 7000
@@ -393,9 +393,9 @@ async function addToDesktop(only) {
   }
 }
 
-// "Make ready to use": an FBX model with a human skeleton becomes a VRM. When some bones' names are not recognised the person
+// "Make ready to use": an FBX or PMX model with a human skeleton becomes a VRM. When some bones' names are not recognised the person
 // matches them in a small dialog (the bones are named for people: the VRM names are shown as plain words).
-const isFbx = item => (item.kind === 'basic3d' ? /\.fbx$/i : item.kind === 'gltf' ? /\.(glb|gltf)$/i : /^$/).test(item.path) && !item.missing
+const isFbx = item => (item.kind === 'basic3d' ? /\.(fbx|pmx)$/i : item.kind === 'gltf' ? /\.(glb|gltf)$/i : /^$/).test(item.path) && !item.missing
 const BONE_WORDS = {
   hips: T('Hips'), spine: T('Spine'), head: T('Head'),
   leftUpperLeg: T('Left thigh'), leftLowerLeg: T('Left shin'), leftFoot: T('Left foot'), rightUpperLeg: T('Right thigh'), rightLowerLeg: T('Right shin'), rightFoot: T('Right foot'),

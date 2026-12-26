@@ -93,3 +93,18 @@ test('a skeleton that cannot be matched is refused with the missing bones named'
   const { root } = await character({ names: n => (n === 'LeftHand' ? 'Paw' : n) })
   await assert.rejects(exportVRM(root), error => error.missing?.includes('leftHand'))
 })
+
+test('Unity cartoon settings reach the file, and an outlined piece is indexed so all of it is drawn', async () => {
+  const { exportVRM } = await import('../src/vrm-export.mjs')
+  const { root } = await character()
+  const mesh = root.children[0]
+  mesh.geometry = mesh.geometry.toNonIndexed() // as FBX pieces arrive
+  mesh.geometry.morphAttributes.position = [new (await import('three')).Float32BufferAttribute(new Float32Array(mesh.geometry.attributes.position.count * 3), 3), new (await import('three')).Float32BufferAttribute(new Float32Array(mesh.geometry.attributes.position.count * 3), 3)]
+  const toon = new Map([[mesh.material, { shade: { color: [0.1, 0.2, 0.3], map: null, tint: false, strength: 1 }, outline: { width: 0.005, color: [1, 0, 0] } }]])
+  const buffer = Buffer.from(await exportVRM(root, { toon }))
+  const json = JSON.parse(buffer.subarray(20, 20 + buffer.readUInt32LE(12)).toString('utf8'))
+  const mtoon = json.materials[0].extensions.VRMC_materials_mtoon
+  assert.deepEqual(mtoon.shadeColorFactor, [0.1, 0.2, 0.3])
+  assert.deepEqual([mtoon.outlineWidthMode, mtoon.outlineWidthFactor, mtoon.outlineColorFactor], ['worldCoordinates', 0.005, [1, 0, 0]])
+  assert.ok(json.meshes[0].primitives.every(p => p.indices !== undefined))
+})

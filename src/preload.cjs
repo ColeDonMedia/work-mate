@@ -70,6 +70,10 @@ contextBridge.exposeInMainWorld('mate', {
   saveThumbnail: (id, dataUrl) => ipcRenderer.invoke('save-thumbnail', id, dataUrl),
   getPrefs: () => ipcRenderer.invoke('get-prefs'),
   rememberPrefs: patch => ipcRenderer.invoke('remember-prefs', patch),
+  getParts: id => ipcRenderer.invoke('get-parts', id),
+  rememberParts: (id, hidden) => ipcRenderer.invoke('remember-parts', id, hidden),
+  getLighting: id => ipcRenderer.invoke('get-lighting', id),
+  rememberLighting: (id, lighting) => ipcRenderer.invoke('remember-lighting', id, lighting),
   getNotices: () => ipcRenderer.invoke('get-notices'),
   getQuality: () => ipcRenderer.invoke('get-quality'),
   onQualityChanged: callback => {

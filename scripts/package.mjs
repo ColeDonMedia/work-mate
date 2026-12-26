@@ -26,7 +26,7 @@ const keepLanguage = 'en-US.pak'
 
 // The packager tests each path inside the app against this, so "test" also leaves out test-box.vrm. The license files are
 // not packed into the asar: they go next to the exe instead.
-const left = ['release', 'build[.]mjs', 'test', 'scripts', 'assets', 'package-lock[.]json', 'licenses', 'THIRD-PARTY-NOTICES[.]md']
+const left = ['release', 'build[.]mjs', 'test', 'scripts', 'assets', 'package-lock[.]json', 'licenses', 'THIRD-PARTY-NOTICES[.]md', '[.]claude', 'CLAUDE[.]md', 'HANDOFF[.]md', 'PROJECT[.]md', 'DECISIONS[.]md', 'DESIGN[.]md']
 if (!values['with-motions']) left.push('motions')
 const ignore = new RegExp('^/(' + left.join('|') + ')')
 

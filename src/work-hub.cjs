@@ -51,6 +51,16 @@ function normalizeConnectors(value) {
     personality: personalityText(given.personality),
   }
 }
+// A saved key follows the service's address, so a settings file may not point it somewhere new: only an address on this PC
+// is taken from the file. Otherwise this device's own address stays (or none, and it is typed again).
+const ON_THIS_PC = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i
+function keepOwnAddresses(next, current) {
+  for (const kind of ['chat', 'speech']) {
+    if (ON_THIS_PC.test(next[kind].base)) continue
+    next[kind].base = current?.[kind]?.provider === next[kind].provider ? current[kind].base ?? '' : ''
+  }
+  return next
+}
 function normalizeExtras(value) {
   const given = value && typeof value === 'object' ? value : {}
   return {
@@ -357,7 +367,7 @@ function createHub(deps) {
       if (!body || body.app !== 'MateLite Work Mate') return { ok: false, error: 'That file is not a Work Mate settings file.' }
       deps.setWorkMate(normalizeWorkMate(body.workMate))
       extras = normalizeExtras(body.extras)
-      deps.settings.update({ workExtras: extras, connectors: normalizeConnectors(body.connectors) })
+      deps.settings.update({ workExtras: extras, connectors: keepOwnAddresses(normalizeConnectors(body.connectors), connectors()) })
       deps.setLinks?.(extras.links)
       return { ok: true }
     },

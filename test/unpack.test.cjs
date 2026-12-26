@@ -46,6 +46,8 @@ test('sniff recognises zip, rar and 7z by their first bytes, whatever the file i
     assert.equal(await sniff(ws.put('b.dat', buildRar5([{ name: 'x', data: 'y' }]))), 'rar')
     assert.equal(await sniff(ws.put('c.dat', Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c, 0, 4]))), '7z')
     assert.equal(await sniff(ws.put('p.unitypackage', Buffer.from([0x1f, 0x8b, 8, 0, 0, 0, 0, 0]))), 'unitypackage')
+    assert.equal(await sniff(ws.put('q.unitypackage.gz', Buffer.from([0x1f, 0x8b, 8, 0, 0, 0, 0, 0]))), 'unitypackage') // browsers add .gz
+    assert.equal(stemOf('q.unitypackage.gz'), 'q')
     assert.equal(await sniff(ws.put('q.gz', Buffer.from([0x1f, 0x8b, 8, 0, 0, 0, 0, 0]))), null, 'a bare gzip is not a package')
     assert.equal(await sniff(ws.put('d.zip', 'just some text')), null, 'a name ending in .zip proves nothing')
     assert.equal(await sniff(ws.put('e.zip', '')), null)

@@ -6,6 +6,7 @@
   --panel: rgba(15, 26, 23, .82);
   --line: rgba(159, 226, 187, .2);
   --line-strong: rgba(159, 226, 187, .55);
+  --line-input: rgba(159, 226, 187, .55);
   --accent: #9fe2bb;
   --danger: #f2a0a0;
   --muted: #86a090;
@@ -39,7 +40,7 @@ body.ghost .portrait { width: 96px; height: 96px; opacity: .92; box-shadow: 0 6p
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px; padding: 14px 16px 8px; }
 h1 { margin: 0 auto 0 0; font-size: 16px; font-weight: 650; letter-spacing: .01em; white-space: nowrap; }
 #sort-label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
-#sort { height: 32px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: inherit; font: 600 12px "Segoe UI Variable", system-ui, sans-serif; padding: 0 8px; }
+#sort { height: 32px; border: 1px solid var(--line-input); border-radius: 10px; background: var(--panel); color: inherit; font: 600 12px "Segoe UI Variable", system-ui, sans-serif; padding: 0 8px; }
 #count { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
 button, input {
   height: 32px;
@@ -119,7 +120,7 @@ footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: s
 #pick p { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 #pick-rows { display: grid; gap: 8px; }
 #pick-rows label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 8px; font-size: 12.5px; }
-#pick-rows select { height: 32px; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: inherit; font: 600 12px "Segoe UI Variable", system-ui, sans-serif; padding: 0 8px; }
+#pick-rows select { height: 32px; min-width: 0; border: 1px solid var(--line-input); border-radius: 10px; background: var(--panel); color: inherit; font: 600 12px "Segoe UI Variable", system-ui, sans-serif; padding: 0 8px; }
 #pick-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 14px; }
 [hidden] { display: none !important; }
 
@@ -133,7 +134,7 @@ footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: s
   #drop { border-color: Highlight; background: Canvas; }
 }
 @media (prefers-contrast: more) {
-  :root { --line: rgba(159, 226, 187, .6); --line-strong: #9fe2bb; --muted: #b9d1c3; }
+  :root { --line: rgba(159, 226, 187, .6); --line-strong: #9fe2bb; --line-input: #9fe2bb; --muted: #b9d1c3; }
   #notes p, .kind, .name, #tip { color: #eaf6ee; }
 }
 

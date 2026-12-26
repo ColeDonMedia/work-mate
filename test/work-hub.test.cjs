@@ -244,3 +244,18 @@ test('the Ask box remembers the chat, New chat forgets it, and the mood tag is r
   assert.equal(big.ok, true)
   assert.equal(bodies[4].messages.at(-1).content.length, 12000)
 })
+
+test('an imported settings file cannot send a saved key to another address', async () => {
+  let opened = null
+  const files = { save: async () => 'p', open: async () => opened }
+  const { hub, settings } = make(undefined, { files }); await hub.init()
+  const from = (provider, base) => JSON.stringify({ app: 'MateLite Work Mate', connectors: { chat: { provider, base } } })
+  const { state } = await hub.call('state')
+  const custom = state.connectors.chat.find(p => p.custom).id, local = state.connectors.chat.find(p => p.local).id
+  opened = from(custom, 'https://elsewhere.example/v1'); await hub.call('importSettings')
+  assert.equal(settings().connectors.chat.base, '')
+  opened = from(local, 'http://127.0.0.1:1234/v1'); await hub.call('importSettings')
+  assert.equal(settings().connectors.chat.base, 'http://127.0.0.1:1234/v1')
+  opened = from(local, 'http://127.0.0.1.elsewhere.example/v1'); await hub.call('importSettings')
+  assert.equal(settings().connectors.chat.base, 'http://127.0.0.1:1234/v1')
+})

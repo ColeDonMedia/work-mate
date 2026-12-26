@@ -198,6 +198,7 @@ test('kindOf names the kind of a model or media file from its ending, ignoring c
   assert.equal(kindOf('a/b.dae'), 'basic3d')
   assert.equal(kindOf('a/b.gltf'), 'gltf')
   assert.equal(kindOf('a/b.webm'), 'video')
+  assert.equal(kindOf('a/b.MP4'), 'video')
   assert.equal(kindOf('a/b.png'), 'image')
   assert.equal(kindOf('a/b.model3.json.txt'), 'image')
 })

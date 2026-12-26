@@ -47,7 +47,7 @@ function cleanItems(items) {
 function cleanModel(model) {
   const given = model && typeof model === 'object' ? model : {}
   return {
-    animations: cleanItems(given.animations), expressions: cleanItems(given.expressions),
+    animations: cleanItems(given.animations), expressions: cleanItems(given.expressions), parts: cleanItems(given.parts), ...(given.outfit === true ? { outfit: true } : {}),
     zoom: Number.isFinite(given.zoom) ? given.zoom : 1, hasAvatar: given.hasAvatar === true, opacity: normalizeOpacity(given.opacity) ?? 1,
     brightness: normalizeBrightness(given.brightness) ?? 1, look: normalizeLookPreset(given.look),
     backdrop: normalizeBackdrop(given.backdrop) ?? 'none', shadow: given.shadow === true,
@@ -152,6 +152,18 @@ function menuTemplate(model, ctx) {
       submenu: BACKDROPS.map(({ value, label: name }) => ({
         label: t(name), type: 'radio', checked: clean.backdrop === value, click: () => ctx.pick('backdrop', value),
       })),
+    })
+  }
+  // A model made of one piece has nothing to choose.
+  if (clean.parts.length > 1) {
+    out.push({
+      label: t('Parts'),
+      submenu: [
+        ...clean.parts.map(item => ({ label: label(item.label), type: 'checkbox', checked: item.checked, enabled: !item.disabled, click: () => ctx.pick('part', item.value) })),
+        { type: 'separator' },
+        { label: t('Show all parts'), click: () => ctx.pick('part', null) },
+        ...(clean.outfit ? [{ label: t('Original outfit'), click: () => ctx.pick('part', false) }] : []),
+      ],
     })
   }
   if (clean.hasAvatar) out.push({ label: t('Ground shadow'), type: 'checkbox', checked: clean.shadow, click: () => ctx.pick('shadow', !clean.shadow) })

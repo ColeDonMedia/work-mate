@@ -126,3 +126,14 @@ test('every argument is shown, and a value too long to show is refused instead o
   assert.equal(log.some(x => x[1] === 'start_timer'), false)
   assert.ok(c.seen[1].turns.at(-1).results[0].text.includes('too long to show'))
 })
+
+test('invisible and text-reordering characters are written out on the approval card', async () => {
+  const c = ai([callOf('1', 'tempo__start_timer', { project: 'Si\u202ete\u200b' })])
+  const asked = await createAgent({ connect: c, servers: () => [app('tempo', tempoTools, [])] }).ask('go')
+  assert.equal(asked.confirm.text, 'Tempo: start timer (project: Si[U+202E]te[U+200B])')
+})
+test('blank fillers and control characters are also written out on the approval card', async () => {
+  const c = ai([callOf('1', 'tempo__start_timer', { project: 'Si\u3164te\u2800\u0007' })])
+  const asked = await createAgent({ connect: c, servers: () => [app('tempo', tempoTools, [])] }).ask('go')
+  assert.equal(asked.confirm.text, 'Tempo: start timer (project: Si[U+3164]te[U+2800][U+0007])')
+})

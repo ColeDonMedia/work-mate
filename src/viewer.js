@@ -7,6 +7,9 @@ import { portraitOf } from './portrait-canvas.mjs'
 import { TURN_PER_PIXEL, TURN_STEP, normalizeFraming, stepFraming } from './framing.mjs'
 import { LOOK_PRESETS, NEUTRAL_LOOK, lookFilter, normalizeLook, presetLook, presetNameOf, warmthSlopes } from './look.mjs'
 import { t, tp, T, setLanguage, applyDocument } from './i18n.cjs'
+import { LIGHT_STYLES, normalizeLighting } from './lighting.cjs'
+import { EFFECTS, normalizeEffect } from './effects.cjs'
+import { effectsLayer } from './effects-layer.js'
 import { pickExpression } from './expression-match.mjs'
 
 // The language is set before anything else runs; the module script is deferred, so the page's own text exists already.
@@ -92,6 +95,7 @@ const prefsReady = window.mate.getPrefs().catch(() => ({})).then(saved => {
   }
   if (saved.backdrop) setBackdrop(saved.backdrop, false)
   if (typeof saved.shadow === 'boolean') setShadow(saved.shadow, false)
+  if (saved.effect) setEffect(saved.effect, false)
   if (normalizeFraming(saved.camera)) setCameraView(saved.camera, false)
 })
 
@@ -190,7 +194,7 @@ async function loadImage(url, name = '') {
 
 async function loadVideo(url) {
   const response = await fetch(url)
-  if (!response.ok) throw new Error(t('Could not open this WebM animation.'))
+  if (!response.ok) throw new Error(t('Could not open this WebM/MP4 animation.'))
   const source = URL.createObjectURL(await response.blob())
   const view = document.createElement('video')
   view.loop = true
@@ -206,7 +210,7 @@ async function loadVideo(url) {
   try {
     await new Promise((resolve, reject) => {
       view.addEventListener('loadeddata', resolve, { once: true })
-      view.addEventListener('error', () => reject(new Error(t('Could not decode this WebM animation.'))), { once: true })
+      view.addEventListener('error', () => reject(new Error(t('Could not decode this WebM/MP4 animation.'))), { once: true })
       view.src = source
     })
   } catch (error) {
@@ -218,7 +222,7 @@ async function loadVideo(url) {
     setPlaying(playing) {
       if (!playing) view.pause()
       else if (view.paused) view.play().catch(error => {
-        if (error.name !== 'AbortError') message(t('Could not play this WebM animation.'))
+        if (error.name !== 'AbortError') message(t('Could not play this WebM/MP4 animation.'))
       })
     },
   }
@@ -342,7 +346,69 @@ for (const value of Object.keys(LOOK_PRESETS)) {
   element('look-presets').append(button)
 }
 for (const key of Object.keys(lookInputs)) lookInputs[key].oninput = () => setLook({ [key]: Number(lookInputs[key].value) })
-element('look-reset').onclick = () => setLook(NEUTRAL_LOOK)
+setLook({}, false) // the numbers beside the sliders show from the start
+element('look-reset').onclick = () => {
+  setLook(NEUTRAL_LOOK)
+  if (avatar?.setLighting) setLighting(normalizeLighting())
+  setEffect('none')
+}
+
+// An effect drifts over the character (see effects.cjs). It belongs to the window, like the look above.
+let effectChoice = 'none'
+const effectSelect = element('effect')
+const effects = effectsLayer(element('effects'), () => Number(fps.value))
+const stillness = matchMedia('(prefers-reduced-motion: reduce)')
+const EFFECT_LABELS = { none: T('None'), sparkles: T('Sparkles'), hearts: T('Hearts'), snow: T('Snow'), petals: T('Petals'), fireflies: T('Fireflies') }
+for (const value of EFFECTS) effectSelect.append(new Option(t(EFFECT_LABELS[value]), value))
+// Still while Motion is off, the window is not being looked at, or the computer asks for less movement.
+function showEffect() {
+  const moving = avatar && motion.getAttribute('aria-pressed') === 'true' && !asleep() && !stillness.matches
+  // Quiet time (focus, Do not disturb) hides the layer in CSS; this stops the drawing too.
+  effects.show(moving && !stage.classList.contains('quiet') ? effectChoice : 'none')
+  element('effect-note').hidden = !avatar || moving || effectChoice === 'none'
+}
+function setEffect(value, save = true) {
+  effectChoice = normalizeEffect(value) ?? 'none'
+  effectSelect.value = effectChoice
+  showEffect()
+  if (save) rememberPrefs({ effect: effectChoice })
+}
+effectSelect.onchange = () => setEffect(effectSelect.value)
+stillness.addEventListener('change', showEffect)
+
+// How a 3D avatar is lit (see lighting.cjs). Unlike the look above, which tints the finished picture, this moves and
+// colours the lights themselves, and it is kept with the model file rather than with the window.
+let lighting = normalizeLighting()
+const lightStyle = element('light-style'), lightStrength = element('light-strength'), lightRim = element('light-rim')
+const lightColors = { main: element('light-main'), fill: element('light-fill'), rim: element('light-rim-colour') }
+const STYLE_LABELS = { standard: T('Standard'), butterfly: T('Butterfly'), loop: T('Loop'), rembrandt: T('Rembrandt'), split: T('Split'), rim: T('Rim'), under: T('From below') }
+for (const value of Object.keys(LIGHT_STYLES)) lightStyle.append(new Option(t(STYLE_LABELS[value]), value))
+function showLighting() {
+  element('lighting').hidden = !avatar?.setLighting
+  lightStyle.value = lighting.style
+  for (const [input, value] of [[lightStrength, lighting.strength], [lightRim, lighting.rim]]) {
+    input.value = String(value)
+    const text = Math.round(value * 100) + '%'
+    element(input.id + '-out').textContent = text
+    input.setAttribute('aria-valuetext', text)
+  }
+  for (const [name, input] of Object.entries(lightColors)) input.value = lighting.colors[name]
+}
+function setLighting(next, save = true) {
+  lighting = normalizeLighting(next)
+  avatar.setLighting(lighting)
+  showLighting()
+  refresh()
+  if (save) window.mate.rememberLighting(asset.id, lighting).catch(() => {})
+}
+// A new style brings its own rim light; strength and colours stay as chosen.
+lightStyle.onchange = () => setLighting({ ...lighting, style: lightStyle.value, rim: undefined })
+// Dragging shows each step; only the value let go of is saved.
+lightStrength.oninput = lightStrength.onchange = event => setLighting({ ...lighting, strength: Number(lightStrength.value) }, event.type === 'change')
+lightRim.oninput = lightRim.onchange = event => setLighting({ ...lighting, rim: Number(lightRim.value) }, event.type === 'change')
+for (const [name, input] of Object.entries(lightColors)) {
+  input.oninput = input.onchange = event => setLighting({ ...lighting, colors: { ...lighting.colors, [name]: input.value } }, event.type === 'change')
+}
 function toggleLook(show = lookPanel.hidden) {
   if (show) { toggleLibrary(false); toggleReminders(false) }
   lookPanel.hidden = !show
@@ -371,6 +437,18 @@ function stepCamera(direction, now = performance.now()) {
   if (!avatar?.setFraming || now - cameraStepAt < 250) return
   cameraStepAt = now
   setCameraView(stepFraming(cameraView, direction))
+}
+
+// Show or hide one piece of a 3D model (null shows everything) and remember it for this model file.
+function changePart(id) {
+  // false: the maker's own outfit again, which also forgets the saved choice.
+  if (id === false && !avatar?.originalParts) return
+  const hidden = id === false ? (avatar.originalParts(), null) : id === null ? avatar?.showAllParts?.() : avatar?.togglePart?.(id)
+  if (hidden === undefined || (hidden === null && id !== false)) return
+  window.mate.rememberParts(asset.id, hidden).catch(() => {})
+  shaper.reset() // the outline that catches the mouse is read again
+  needsFrame = true
+  refresh()
 }
 
 // Turn a 3D avatar about its upright axis (radians; 0 faces the front). Anything but a finite number is ignored.
@@ -431,6 +509,7 @@ function schedule() {
 
 function refresh() {
   stop()
+  showEffect()
   needsFrame = true
   schedule()
 }
@@ -508,19 +587,23 @@ async function useAvatar(next) {
     // Expressions and motions kept as loose files beside the model (see live2d-extras.mjs).
     const extras = await window.mate.getModelExtras(next.id).catch(() => null)
     candidate = await loadLive2D(next.url, { ...options, extras })
-  } else if (/\.(vrm|glb|gltf|fbx|obj|dae)$/.test(name)) {
+  } else if (/\.(vrm|glb|gltf|fbx|obj|dae|pmx)$/.test(name)) {
     const { load3D } = await import('./models.js')
-    candidate = await load3D(next.url, name.endsWith('.vrm'), { ...options, format: /\.(fbx|obj|dae)$/.exec(name)?.[1] ?? null })
+    candidate = await load3D(next.url, name.endsWith('.vrm'), { ...options, format: /\.(fbx|obj|dae|pmx)$/.exec(name)?.[1] ?? null })
   } else if (/\.(png|apng|gif|jpe?g|webp|avif)$/.test(name)) {
     candidate = await loadImage(next.url, name)
-  } else if (name.endsWith('.webm')) {
+  } else if (/\.(webm|mp4)$/.test(name)) {
     candidate = await loadVideo(next.url)
   } else {
-    throw new Error(t('Choose a VRM, glTF, GLB, WebM, image, or Live2D .model3.json file.'))
+    throw new Error(t('Choose a VRM, glTF, GLB, WebM/MP4, image, or Live2D .model3.json file.'))
   }
 
   let thumbnail = null
   if (!candidate.draw) thumbnail = portraitOf(candidate.view)
+  // Applied before the first picture, so the gallery portrait and the click outline match what is shown.
+  candidate.applyParts?.(await window.mate.getParts(next.id).catch(() => null))
+  const nextLighting = normalizeLighting(await window.mate.getLighting(next.id).catch(() => null))
+  candidate.setLighting?.(nextLighting)
   if (candidate.draw) {
     try {
       drawAvatar(candidate, 0)
@@ -551,6 +634,8 @@ async function useAvatar(next) {
   const previousAvatar = avatar
   avatar = candidate
   asset = next
+  lighting = nextLighting
+  showLighting()
   cancelMoves()
   lastMove = null
   // A different character starts without a playlist or a song; both come back only from a pick.
@@ -631,7 +716,7 @@ async function openAvatar(choose = pickAvatar) {
 
 // A change of quality arrives as an event. Sizes follow at once (the next frame uses them), but smoothing is chosen when
 // a model loads, so the open character is loaded again from its file, with the animation and expression it had.
-// A WebM has nothing to change. A change that arrives mid-load is applied when that load ends.
+// A video has nothing to change. A change that arrives mid-load is applied when that load ends.
 let reloadWanted = false
 async function reloadAvatar() {
   if (!asset || avatar?.setPlaying) return
@@ -947,7 +1032,7 @@ window.mate.onFilesDropped(async paths => {
     await openAvatar(async () => {
       const dropped = await window.mate.openDropped(rest.length ? rest : list)
       if (dropped?.notice) return searched(dropped)
-      if (!dropped && !clips.length) throw new Error(t('Drop a VRM, glTF, GLB, WebM, image, Live2D .model3.json, .vrma or .vmd file.'))
+      if (!dropped && !clips.length) throw new Error(t('Drop a VRM, glTF, GLB, WebM/MP4, image, Live2D .model3.json, .vrma or .vmd file.'))
       return dropped
     })
   }
@@ -1315,6 +1400,8 @@ shell.addEventListener('contextmenu', event => {
   window.mate.showContextMenu({
     animations: menuChoices(animation), expressions: menuChoices(expression), zoom: zoomLevel, opacity: opacityLevel, brightness: lookState.brightness, look: presetNameOf(lookState), backdrop: backdropChoice, shadow: shadowOn, hasAvatar: !!avatar,
     life: !!avatar?.supportsLife, moves: !!avatar?.playAnimation, camera: !!avatar?.setFraming, turn: !!avatar?.setTurn, view: cameraView,
+    parts: avatar?.parts?.map(part => ({ label: part.label, value: part.id, checked: part.shown, disabled: busy })) ?? [],
+    outfit: avatar?.hasOutfit === true,
   })
 })
 // The picked value comes back from the main process, so it is checked against what this page offers.
@@ -1338,6 +1425,10 @@ window.mate.onContextPick((kind, value) => {
   if (kind === 'look') {
     if (value === 'tune') toggleLook(true)
     else if (typeof value === 'string' && presetLook(value)) setLook(presetLook(value))
+    return
+  }
+  if (kind === 'part') {
+    if (value === null || value === false || typeof value === 'string') changePart(value)
     return
   }
   if (kind === 'shadow') {
@@ -1571,6 +1662,7 @@ const TEXT_SCALES = { normal: 1, large: 1.25, xlarge: 1.5 }
 function applyWorkConfig(config) {
   document.documentElement.style.setProperty('--bubble-scale', TEXT_SCALES[config?.scale] ?? 1)
   stage.classList.toggle('quiet', config?.dim === true)
+  showEffect()
 }
 window.mate.getWorkConfig().then(applyWorkConfig).catch(() => {})
 window.mate.onWorkConfig(applyWorkConfig)

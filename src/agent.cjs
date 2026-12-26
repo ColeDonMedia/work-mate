@@ -13,6 +13,9 @@ const REPLY_CHARS = 1500
 const LOOK_ONLY = { frostcap: new Set(['list_sources', 'recording_status', 'get_project']) }
 
 const pretty = name => name.replace(/_/g, ' ')
+// Characters that cannot be seen or that reorder text are written out, so the approval card hides nothing. The two joiners
+// that ordinary text and emoji need are left alone.
+const visible = text => text.replace(/(?![\u200c\u200d\ufe0f\n\r\t])[\p{Cf}\p{Cc}\p{Default_Ignorable_Code_Point}\u2800]/gu, c => `[U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}]`)
 const clean = text => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 300)
 
 // deps: connect (turn), servers() -> [{ id, name, open() -> { ok, session } }], language() -> text, personality() -> text (optional), now()
@@ -61,7 +64,7 @@ function createAgent(deps) {
   }
 
   const summary = (info, input) => {
-    const args = (shown(info, input)?.text ?? []).map(([k, v]) => `${k}: ${clean(v)}`).join(', ')
+    const args = (shown(info, input)?.text ?? []).map(([k, v]) => `${k}: ${visible(clean(v))}`).join(', ')
     return `${info.appName}: ${pretty(info.tool)}${args ? ` (${args})` : ''}`
   }
 

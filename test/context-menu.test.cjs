@@ -223,7 +223,7 @@ test('whatever the page sends is bounded and cleaned', () => {
   assert.deepEqual(clean.expressions, [])
   assert.equal(clean.zoom, 1)
   assert.equal(clean.hasAvatar, false)
-  assert.deepEqual(cleanModel(undefined), { animations: [], expressions: [], zoom: 1, hasAvatar: false, opacity: 1, brightness: 1, look: null, backdrop: 'none', shadow: false, life: false, moves: false, camera: false, turn: false, view: 'full' })
+  assert.deepEqual(cleanModel(undefined), { animations: [], expressions: [], parts: [], zoom: 1, hasAvatar: false, opacity: 1, brightness: 1, look: null, backdrop: 'none', shadow: false, life: false, moves: false, camera: false, turn: false, view: 'full' })
   assert.equal(cleanModel({ opacity: 0 }).opacity, 0.25, 'an out-of-range opacity is held at the lowest step')
   assert.equal(cleanModel({ brightness: 0 }).brightness, 0.5, 'an out-of-range brightness is held at the darkest allowed')
   assert.deepEqual(cleanModel('text').animations, [])
@@ -322,11 +322,11 @@ test('the Hotkeys submenu with nothing saved ticks the default keys', () => {
   assert.deepEqual(ticked('Hide or show all'), ['Ctrl+Shift+F9'])
 })
 
-test('the Quality submenu lists the three levels, marks the current one and sets the one picked', () => {
+test('the Quality submenu lists every level, marks the current one and sets the one picked', () => {
   const ctx = context({ quality: 'high', setQuality: level => ctx.calls.push(['quality', level]) })
   const quality = find(menuTemplate(model, ctx), 'Quality').submenu
   assert.deepEqual(quality.map(i => [i.label, i.type, i.checked]), [
-    ['Low (fastest)', 'radio', false], ['Normal', 'radio', false], ['High (sharpest)', 'radio', true],
+    ['Low (fastest)', 'radio', false], ['Normal', 'radio', false], ['High (sharp)', 'radio', true], ['Maximum (sharpest)', 'radio', false],
   ])
   quality[0].click()
   quality[1].click()
@@ -429,4 +429,25 @@ test('the Model detail submenu lists three levels, marks the current one and set
   ])
   detail[2].click()
   assert.deepEqual(ctx.calls, [['detail', 'light']])
+})
+
+test('a model with several parts gets a tick box for each, and a way to show them all', () => {
+  const ctx = context(), picks = []
+  ctx.pick = (kind, value) => picks.push([kind, value])
+  const parts = [{ label: 'Hat', value: 'Hat#1', checked: false }, { label: 'A & B', value: 'A#1', checked: true }]
+  const menu = find(menuTemplate({ ...model, parts }, ctx), 'Parts').submenu
+  assert.deepEqual(menu.map(item => [item.label, item.type, item.checked]), [['Hat', 'checkbox', false], ['A && B', 'checkbox', true], [undefined, 'separator', undefined], ['Show all parts', undefined, undefined]])
+  menu[0].click()
+  menu[3].click()
+  assert.deepEqual(picks, [['part', 'Hat#1'], ['part', null]])
+  assert.equal(find(menuTemplate({ ...model, parts: parts.slice(0, 1) }, context()), 'Parts'), undefined, 'one part is nothing to choose')
+})
+
+test('a model with an outfit of its own can be put back to it', () => {
+  const parts = [{ label: 'Body', value: 'Body#1', checked: true }, { label: 'Hat', value: 'Hat#1', checked: false }]
+  const picks = []
+  const menu = find(menuTemplate({ hasAvatar: true, parts, outfit: true }, context({ pick: (...args) => picks.push(args) })), 'Parts').submenu
+  menu.at(-1).click()
+  assert.equal(menu.at(-1).label, 'Original outfit')
+  assert.deepEqual(picks, [['part', false]])
 })

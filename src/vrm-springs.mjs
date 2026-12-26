@@ -52,3 +52,33 @@ export function findSpringChains(bones, humanoidIndices = []) {
   })
   return chains
 }
+
+// Chains given by bone name (read from a package's own settings) -> the same shape as above. A chain is cut where a bone
+// is missing, is a humanoid bone or is no longer the child of the one before it, and pieces shorter than two are dropped.
+export function namedChains(bones, chains = [], humanoidIndices = []) {
+  const skip = new Set(humanoidIndices)
+  const index = new Map()
+  bones.forEach((bone, i) => {
+    for (const name of [bone.original, bone.name]) if (name !== undefined && !index.has(name)) index.set(name, i)
+  })
+  const out = []
+  for (const { joints: names, stiffness, dragForce, gravityPower, up, hitRadius, collide, each, solids } of chains) {
+    let piece = []
+    const finish = () => {
+      if (piece.length >= 2) out.push({
+        name: bones[piece[0]].name, joints: piece, settings: { stiffness, dragForce, gravityPower }, up, hitRadius, collide,
+        // A maker's own values per bone and own solid parts (a .pmx has both).
+        ...(solids ? { solids, each: piece.map(i => each[bones[i].original] ?? each[bones[i].name]) } : {}),
+      })
+      piece = []
+    }
+    for (const name of names) {
+      const i = index.get(name)
+      if (i === undefined || skip.has(i)) { finish(); continue }
+      if (piece.length && bones[i].parent !== piece.at(-1)) finish()
+      piece.push(i)
+    }
+    finish()
+  }
+  return out
+}

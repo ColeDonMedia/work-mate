@@ -4,7 +4,7 @@ const { QUALITY_LEVELS, QUALITY_ORDER, QUALITY_LABELS, normalizeQuality, quality
 
 test('every level has every limit, and the levels are ordered low to high', () => {
   const keys = ['textureCap', 'antialias', 'minScale', 'displayScale', 'maxSide', 'maxPixels']
-  assert.deepEqual(QUALITY_ORDER, ['low', 'normal', 'high'])
+  assert.deepEqual(QUALITY_ORDER, ['low', 'normal', 'high', 'max'])
   for (const level of QUALITY_ORDER) {
     assert.deepEqual(Object.keys(QUALITY_LEVELS[level]).sort(), [...keys].sort(), level)
     assert.equal(typeof QUALITY_LABELS[level], 'string', level)
@@ -75,4 +75,9 @@ test('odd inputs never give an empty or non-whole picture', async () => {
   }
   assert.equal(pixelScale(QUALITY_LEVELS.normal, 0), 1)
   assert.equal(pixelScale(QUALITY_LEVELS.normal, NaN), 1)
+})
+
+test('max keeps the biggest textures and draws the most pixels', () => {
+  for (const key of ['textureCap', 'minScale', 'maxSide', 'maxPixels']) assert.ok(QUALITY_LEVELS.max[key] > QUALITY_LEVELS.high[key], key)
+  assert.equal(QUALITY_LEVELS.max.textureCap, 4096)
 })

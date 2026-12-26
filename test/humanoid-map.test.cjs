@@ -115,3 +115,14 @@ test('Unity-chan style names (CH_ prefix, cut-short arm names) map to a complete
   assert.equal(list[map.leftUpperArm][0], 'CH_Uppe_L')
   assert.equal(list[map.rightLowerArm][0], 'CH_For_R')
 })
+
+test('a second skeleton inside the hair does not take the place of the real one', async () => {
+  const { mapHumanoid } = await import('../src/humanoid-map.mjs')
+  const names = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'Hair', 'Hips 2', 'Chest 3', 'Shoulder_L 2', 'UpperArm_L', 'Shoulder_L', 'Upper_arm_L']
+  const parents = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 2, 10]
+  const { bones } = mapHumanoid(names.map((name, i) => ({ name, parent: parents[i] })))
+  assert.equal(names[bones.leftUpperArm], 'Upper_arm_L')
+  assert.equal(names[bones.leftShoulder], 'Shoulder_L')
+  assert.equal(names[bones.chest], 'Chest')
+  assert.equal(bones.upperChest, undefined)
+})

@@ -41,7 +41,7 @@ function createPreviewer(deps) {
     const bytes = ok && answer.bytes instanceof ArrayBuffer && answer.bytes.byteLength <= MAX_VRM_BYTES ? Buffer.from(answer.bytes) : null
     const needs = ok && answer.needs && Array.isArray(answer.needs.missing) && Array.isArray(answer.needs.bones)
       ? { missing: answer.needs.missing.slice(0, 40).map(String), bones: answer.needs.bones.slice(0, 600).map(String) } : null
-    waiting.get(token)?.({ bytes, needs, dropped: ok && Number.isInteger(answer.dropped) ? Math.min(answer.dropped, 9999) : 0, error: ok && typeof answer.error === 'string' ? answer.error.slice(0, 200) : null })
+    waiting.get(token)?.({ bytes, needs, skip: ok && answer.skip === true, dropped: ok && Number.isInteger(answer.dropped) ? Math.min(answer.dropped, 9999) : 0, error: ok && typeof answer.error === 'string' ? answer.error.slice(0, 200) : null })
   })
 
   // Every job waiting for an answer gets this one instead (the window went away, or the person pressed Stop).
@@ -93,7 +93,7 @@ function createPreviewer(deps) {
   // Makes a VRM out of an FBX model in the hidden window. `root` is the folder the model's textures may be in and `textures`
   // maps a lower-case file name to its path under that folder. `picks` are the person's own bone choices (VRM bone -> bone name).
   // -> { bytes } | { needs: { missing, bones } } | { error }
-  async function convert({ path, root, textures, picks }) {
+  async function convert({ path, root, textures, picks, unity = null, auto = false }) {
     if (running) return { error: 'Busy making previews.' }
     const pseudo = { ids: new Set() }
     const token = randomUUID()
@@ -103,7 +103,7 @@ function createPreviewer(deps) {
       asset = await registerAsset(pseudo, path, false, root)
       const answer = new Promise(resolve => waiting.set(token, resolve))
       const late = new Promise(resolve => { timer = setTimeout(() => resolve({ error: 'Took too long.' }), CONVERT_MS) })
-      win.webContents.send('preview-load', { token, mode: 'convert', url: asset.url, name: asset.name, dirUrl: asset.dirUrl, textures, picks })
+      win.webContents.send('preview-load', { token, mode: 'convert', url: asset.url, name: asset.name, dirUrl: asset.dirUrl, textures, picks, unity, auto })
       return await Promise.race([answer, late])
     } catch (error) {
       return { error: String(error?.message ?? error).slice(0, 200) }

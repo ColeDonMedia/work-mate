@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const zlib = require('node:zlib')
-const { extractUnityPackage, WANTED } = require('../src/unitypackage.cjs')
+const { extractUnityPackage, extractUnityNotes, WANTED } = require('../src/unitypackage.cjs')
 const { UnpackError, LIMITS } = require('../src/unpack-core.cjs')
 
 // One tar entry: a 512-byte header, the data, then padding to a whole block.
@@ -218,5 +218,97 @@ test('a dropped .unitypackage is unpacked by the real unpacker and its models ar
     assert.deepEqual(names, ['Girl.vrm', 'Hat.fbx'])
   } finally {
     fs.rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('a package unpacked before notes were kept gets them when it is added again', async () => {
+  const { createUnpacker } = require('../src/unpack.cjs')
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mate-unity-again-')))
+  try {
+    const file = path.join(base, 'mia.unitypackage')
+    fs.writeFileSync(file, zlib.gzipSync(tarOf([
+      tarEntry('m1/pathname', 'Assets/Mia/mia.fbx'),
+      tarEntry('m1/asset.meta', 'ModelImporter:\n  animationType: 3\n'),
+      tarEntry('m1/asset', 'FBX'),
+    ])))
+    const wasmPath = path.join(path.dirname(require.resolve('node-unrar-js')), 'js', 'unrar.wasm')
+    const unpacker = createUnpacker({ root: path.join(base, 'unpacked'), wasmPath })
+    const first = await unpacker.unpack(file)
+    const notes = path.join(first.dir, '.workmate-unity.json')
+    fs.rmSync(notes)
+    const again = await unpacker.unpack(file)
+    assert.equal(again.reused, true)
+    assert.equal(JSON.parse(fs.readFileSync(notes, 'utf8')).models['Mia/mia.fbx'].humanoid, true)
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('a package unpacked by an older version is built again in a new folder, and the old copy stays', async () => {
+  const { createUnpacker, MARKER } = require('../src/unpack.cjs')
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mate-unity-old-')))
+  try {
+    const file = path.join(base, 'mia.unitypackage')
+    fs.writeFileSync(file, zlib.gzipSync(tarOf([tarEntry('m1/pathname', 'Assets/Mia/mia.fbx'), tarEntry('m1/asset', 'FBX')])))
+    const info = fs.statSync(file)
+    // The folder name older versions gave this file.
+    const oldId = require('node:crypto').createHash('sha256').update('mia.unitypackage|' + info.size + '|' + Math.floor(info.mtimeMs)).digest('hex').slice(0, 16)
+    const root = path.join(base, 'unpacked')
+    fs.mkdirSync(path.join(root, oldId, 'mia'), { recursive: true })
+    fs.writeFileSync(path.join(root, oldId, MARKER), JSON.stringify({ version: 1, dir: 'mia', files: 1, bytes: 3 }))
+    const wasmPath = path.join(path.dirname(require.resolve('node-unrar-js')), 'js', 'unrar.wasm')
+    const result = await createUnpacker({ root, wasmPath }).unpack(file)
+    assert.equal(result.reused, false)
+    assert.notEqual(path.basename(path.dirname(result.dir)), oldId)
+    assert.equal(fs.existsSync(path.join(root, oldId, MARKER)), true)
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('a character FBX unpacked by an older version is reused, not unpacked a second time', async () => {
+  const { createUnpacker, MARKER } = require('../src/unpack.cjs')
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mate-unity-kept-')))
+  try {
+    const file = path.join(base, 'mia.unitypackage')
+    fs.writeFileSync(file, zlib.gzipSync(tarOf([
+      tarEntry('m1/pathname', 'Assets/Mia/mia.fbx'),
+      tarEntry('m1/asset.meta', 'ModelImporter:\n  animationType: 3\n'),
+      tarEntry('m1/asset', 'FBX'),
+    ])))
+    const info = fs.statSync(file)
+    const oldId = require('node:crypto').createHash('sha256').update('mia.unitypackage|' + info.size + '|' + Math.floor(info.mtimeMs)).digest('hex').slice(0, 16)
+    const root = path.join(base, 'unpacked')
+    fs.mkdirSync(path.join(root, oldId, 'mia'), { recursive: true })
+    fs.writeFileSync(path.join(root, oldId, MARKER), JSON.stringify({ version: 1, dir: 'mia', files: 1, bytes: 3 }))
+    const wasmPath = path.join(path.dirname(require.resolve('node-unrar-js')), 'js', 'unrar.wasm')
+    const result = await createUnpacker({ root, wasmPath }).unpack(file)
+    assert.equal(result.reused, true)
+    assert.equal(result.dir, path.join(root, oldId, 'mia'))
+    assert.deepEqual(fs.readdirSync(root), [oldId])
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('Unity notes about bones and materials are saved beside the models, also for a copy unpacked before', async () => {
+  const box = sandbox(tarOf([
+    tarEntry('m1/pathname', 'Assets/Mia/mia.fbx'),
+    tarEntry('m1/asset.meta', 'ModelImporter:\n  animationType: 3\n'),
+    tarEntry('m1/asset', 'FBX'),
+    tarEntry('m2/asset', 'Material:\n  m_Name: Body\n'),
+    tarEntry('m2/pathname', 'Assets/Mia/Body.mat'),
+  ]))
+  try {
+    await box.run()
+    const file = path.join(box.dest, '.workmate-unity.json')
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+    assert.equal(saved.models['Mia/mia.fbx'].humanoid, true)
+    assert.ok(saved.materials.body)
+    fs.rmSync(file)
+    await extractUnityNotes({ archivePath: box.archivePath, destDir: box.dest, limits: LIMITS, maxPath: 180 })
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), saved)
+  } finally {
+    box.done()
   }
 })

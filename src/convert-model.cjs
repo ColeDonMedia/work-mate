@@ -1,11 +1,12 @@
 // The file-system side of "Make ready to use": where an FBX model's textures can be (the whole folder of the Unity package
 // it came from), a map of the pictures found there by file name, and a fresh name for the VRM that is written.
 // It only reads the person's files; the new VRM goes into the app's own folder and nothing is overwritten.
-const { readdir, mkdir, writeFile } = require('node:fs/promises')
+const { readdir, mkdir, writeFile, readFile, stat } = require('node:fs/promises')
 const { existsSync } = require('node:fs')
 const { join, dirname, relative, sep, parse, basename } = require('node:path')
+const { NOTES_FILE } = require('./unity-notes.cjs')
 
-const PICTURE = /\.(png|jpe?g|webp|psd)$/i // what the page can read (PSD through psd.mjs); TGA is not among them
+const PICTURE = /\.(png|jpe?g|webp|psd|tga|bmp)$/i // what the page can read (PSD through psd.mjs, TGA through three.js)
 const LIMITS = { files: 5000, depth: 8 }
 
 // A model unpacked from an archive lives at <unpackedRoot>/<one folder per archive>/...: that folder is the search root.
@@ -52,6 +53,41 @@ async function findTextures(root) {
   return found
 }
 
+// The swaying chains from the notes, with every value checked: the file sits in an unpacked download.
+function swayChains(list) {
+  const within = (value, low, high) => (Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : low)
+  return (Array.isArray(list) ? list.slice(0, 2000) : []).flatMap(chain => {
+    const joints = Array.isArray(chain?.joints) ? chain.joints.filter(name => typeof name === 'string').slice(0, 200) : []
+    if (joints.length < 2) return []
+    return [{ joints, stiffness: within(chain.stiffness, 0, 4), dragForce: within(chain.dragForce, 0, 1), gravityPower: within(chain.gravityPower, 0, 1), up: chain.up === true, hitRadius: within(chain.hitRadius, 0, 0.1), collide: chain.collide === true }]
+  })
+}
+
+// What Unity noted about this model (see unity-notes.cjs), with picture paths given from the texture root like the others.
+// -> { humanoid, bones, materials, byName, hidden, physics } or null when it did not come from a Unity package or nothing was noted.
+async function readUnityNotes(file, unpackedRoot) {
+  if (!unpackedRoot) return null
+  const root = textureRoot(file, unpackedRoot)
+  const parts = relative(root, file).split(sep)
+  if (parts.length < 2 || relative(unpackedRoot, root).startsWith('..')) return null
+  const [stem, ...rest] = parts
+  try {
+    const notes = join(root, stem, NOTES_FILE)
+    if ((await stat(notes)).size > 8 * 1024 * 1024) return null
+    const { models, materials } = JSON.parse(await readFile(notes, 'utf8'))
+    const key = rest.join('/')
+    const strings = list => (Array.isArray(list) ? list.filter(item => typeof item === 'string').slice(0, 1000) : [])
+    const model = Object.hasOwn(models, key) ? models[key] : null
+    const under = path => (typeof path === 'string' ? `${stem}/${path}` : null)
+    const picture = part => (part && part.map && part.map !== 'main' ? { ...part, map: under(part.map) } : part)
+    const toon = settings => (settings ? { ...settings, shade: picture(settings.shade), glow: picture(settings.glow) } : null)
+    const place = map => Object.fromEntries(Object.entries(map ?? {}).map(([name, info]) => [name, { ...info, texture: under(info?.texture), ...(info?.toon ? { toon: toon(info.toon) } : {}) }]))
+    return { humanoid: model?.humanoid === true, built: model?.built === true, bones: model?.bones ?? {}, materials: place(model?.materials), byName: place(materials), hidden: { names: strings(model?.hidden?.names), ids: strings(model?.hidden?.ids) }, physics: swayChains(model?.physics) }
+  } catch {
+    return null
+  }
+}
+
 // Writes `bytes` to <dir>/<stem>.vrm, or <stem> (2).vrm and so on if that name is taken. -> the path written
 async function saveVrm(dir, sourceName, bytes) {
   await mkdir(dir, { recursive: true })
@@ -68,4 +104,4 @@ async function saveVrm(dir, sourceName, bytes) {
   throw new Error('Too many files with that name.')
 }
 
-module.exports = { textureRoot, findTextures, saveVrm }
+module.exports = { textureRoot, findTextures, readUnityNotes, saveVrm }

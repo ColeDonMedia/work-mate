@@ -3,12 +3,15 @@
 // entries is not guaranteed, so the file is read twice: pass 1 learns every guid's pathname and asset size, the
 // planner then decides what to keep (same limits and name checks as zip/rar), and pass 2 writes only those assets.
 // Links are never created, and no more bytes are written than a tar header declared.
+// What Unity noted about bones and materials (unity-notes.cjs) is saved beside the files in one small JSON file.
 const fs = require('node:fs')
 const path = require('node:path')
 const zlib = require('node:zlib')
 const { createPlanner, ensureSpace, targetFor, UnpackError, LIMITS } = require('./unpack-core.cjs')
+const { buildNotes, materialInfo, parseMeta, NOTES_FILE, LIMITS: NOTE_LIMITS } = require('./unity-notes.cjs')
+const { buildModel } = require('./unity-model.cjs')
 
-const WANTED = /\.(vrm|glb|gltf|bin|fbx|obj|mtl|dae|png|jpe?g|webp|bmp|tga|gif|model3\.json|moc3|physics3\.json|motion3\.json|exp3\.json|cdi3\.json|pose3\.json|userdata3\.json|vrma|bvh)$/i
+const WANTED = /\.(vrm|glb|gltf|bin|fbx|obj|mtl|dae|png|jpe?g|webp|bmp|tga|gif|psd|model3\.json|moc3|physics3\.json|motion3\.json|exp3\.json|cdi3\.json|pose3\.json|userdata3\.json|vrma|bvh)$/i
 
 const BLOCK = 512
 const MAX_PATHNAME = 4096 // a pathname entry is a short line of text
@@ -167,13 +170,74 @@ async function readTar(archivePath, onEntry) {
 
 // ---- unity package ----
 
-// `<guid>/pathname` -> { guid, role: 'pathname' }; `<guid>/asset` -> role 'asset'; anything else -> null
+// `<guid>/pathname` -> { guid, role: 'pathname' }; `<guid>/asset` and `<guid>/asset.meta` likewise; anything else -> null
 function roleOf(name) {
-  const match = /^(?:\.\/)?([^/]+)\/(pathname|asset)$/.exec(name)
+  const match = /^(?:\.\/)?([^/]+)\/(pathname|asset|asset\.meta)$/.exec(name)
   return match ? { guid: match[1], role: match[2] } : null
 }
 
-async function extractUnityPackage({ archivePath, destDir, limits, maxPath, budgetBytes, onProgress = () => {} }) {
+// A sink that keeps a small entry's text and hands it over when all of it arrived.
+function textSink(size, keep) {
+  const chunks = []
+  return {
+    write: chunk => chunks.push(chunk),
+    end() {
+      const data = Buffer.concat(chunks)
+      if (data.length === size) keep(data.toString('utf8'))
+    },
+  }
+}
+
+// Collects what Unity noted: the .meta of each model and the text of each .mat and .prefab. `wants` is asked for every entry of pass 2.
+function noteTaker(plan, pathnames) {
+  const metas = []
+  const mats = []
+  const prefabs = []
+  const seen = new Set()
+  return {
+    wants(entry, role) {
+      if (seen.has(entry.name)) return null
+      const rel = plan.get(role.guid)?.rel
+      if (role.role === 'asset.meta' && /\.fbx$/i.test(rel ?? '') && metas.length < NOTE_LIMITS.models && entry.size <= NOTE_LIMITS.meta) {
+        seen.add(entry.name)
+        return textSink(entry.size, text => metas.push({ rel, text }))
+      }
+      const project = pathnames.get(role.guid)?.split(/\r?\n/, 1)[0].trim()
+      if (role.role === 'asset' && /\.mat$/i.test(project ?? '') && mats.length < NOTE_LIMITS.mats && entry.size <= NOTE_LIMITS.mat) {
+        seen.add(entry.name)
+        return textSink(entry.size, text => mats.push({ guid: role.guid, file: path.posix.basename(project.replace(/\\/g, '/')).replace(/\.mat$/i, ''), text }))
+      }
+      if (role.role === 'asset' && /\.prefab$/i.test(project ?? '') && prefabs.length < NOTE_LIMITS.prefabs && entry.size <= NOTE_LIMITS.prefab) {
+        seen.add(entry.name)
+        return textSink(entry.size, text => prefabs.push({ file: path.posix.basename(project.replace(/\\/g, '/')).replace(/\.prefab$/i, ''), text }))
+      }
+      return null
+    },
+    // True when an FBX here is already set up as a character, so there is nothing to build.
+    hasCharacter: () => metas.some(({ text }) => parseMeta(text).humanoid),
+    // `built` is the model made from the package's own meshes: { rel, hidden, materials: Map name -> guid, physics }.
+    save(destDir, built) {
+      if (!metas.length && !mats.length && !built) return
+      const rels = new Map([...plan].map(([guid, planned]) => [guid, planned.rel]))
+      try {
+        fs.mkdirSync(destDir, { recursive: true })
+        const all = buildNotes({ metas, mats, rels, prefabs })
+        if (built) {
+          const byGuid = new Map(mats.map(mat => [mat.guid, materialInfo(mat.text, rels)?.info]))
+          const materials = {}
+          for (const [name, guid] of built.materials) if (byGuid.get(guid)) materials[name] = byGuid.get(guid)
+          all.models[built.rel] = { humanoid: true, built: true, bones: {}, materials, hidden: { names: built.hidden, ids: [] }, physics: built.physics }
+        }
+        fs.writeFileSync(path.join(destDir, NOTES_FILE), JSON.stringify(all), { flag: 'wx' })
+      } catch (error) {
+        if (error.code !== 'EEXIST') throw error
+      }
+    },
+  }
+}
+
+// Pass 1 and the decision what to keep. -> { planner, merged, pathnames, plan: guid -> { rel, size }, links }
+async function planPackage({ archivePath, limits, maxPath, budgetBytes }) {
   const merged = { ...LIMITS, ...limits }
   const planner = createPlanner({ limits: merged, maxPath: maxPath ?? merged.maxPathLength, budgetBytes })
 
@@ -184,19 +248,13 @@ async function extractUnityPackage({ archivePath, destDir, limits, maxPath, budg
   await readTar(archivePath, entry => {
     if (entry.type === '1' || entry.type === '2') links++ // links are never created
     const role = entry.isFile ? roleOf(entry.name) : null
-    if (!role) return null
+    if (!role || role.role === 'asset.meta') return null
     if (role.role === 'asset') {
       if (!sizes.has(role.guid)) sizes.set(role.guid, entry.size)
       return null
     }
     if (entry.size > MAX_PATHNAME || pathnames.has(role.guid)) return null
-    const chunks = []
-    return {
-      write: chunk => chunks.push(chunk),
-      end() {
-        if (Buffer.concat(chunks).length === entry.size) pathnames.set(role.guid, Buffer.concat(chunks).toString('utf8'))
-      },
-    }
+    return textSink(entry.size, text => pathnames.set(role.guid, text))
   })
 
   // between the passes: decide what to keep
@@ -209,6 +267,24 @@ async function extractUnityPackage({ archivePath, destDir, limits, maxPath, budg
     const rel = planner.add(project, sizes.get(guid))
     if (rel) plan.set(guid, { rel, size: sizes.get(guid) })
   }
+  return { planner, merged, pathnames, plan, links }
+}
+
+// For a package unpacked before the notes were kept: reads it again and writes only the notes file into its folder.
+async function extractUnityNotes({ archivePath, destDir, limits, maxPath }) {
+  const { pathnames, plan } = await planPackage({ archivePath, limits, maxPath, budgetBytes: Infinity })
+  const notes = noteTaker(plan, pathnames)
+  await readTar(archivePath, entry => {
+    const role = entry.isFile ? roleOf(entry.name) : null
+    return role ? notes.wants(entry, role) : null
+  })
+  notes.save(destDir)
+  return { files: 0, bytes: 0, skipped: 0 }
+}
+
+async function extractUnityPackage({ archivePath, destDir, limits, maxPath, budgetBytes, onProgress = () => {} }) {
+  const { planner, merged, pathnames, plan, links } = await planPackage({ archivePath, limits, maxPath, budgetBytes })
+  const notes = noteTaker(plan, pathnames)
   ensureSpace(destDir, planner.tally.totalBytes, merged)
 
   // pass 2: write them
@@ -218,9 +294,10 @@ async function extractUnityPackage({ archivePath, destDir, limits, maxPath, budg
   const taken = new Set() // one write per guid, even if the package lists an asset twice
   await readTar(archivePath, entry => {
     const role = entry.isFile ? roleOf(entry.name) : null
-    if (!role || role.role !== 'asset' || taken.has(role.guid)) return null
-    const planned = plan.get(role.guid)
-    if (!planned) return null
+    if (!role) return null
+    const planned = role.role === 'asset' ? plan.get(role.guid) : null
+    if (!planned) return notes.wants(entry, role)
+    if (taken.has(role.guid)) return null
     taken.add(role.guid)
     if (entry.size !== planned.size) throw new UnpackError('corrupt', 'size') // the file changed between passes
     const target = targetFor(destDir, planned.rel)
@@ -253,8 +330,24 @@ async function extractUnityPackage({ archivePath, destDir, limits, maxPath, budg
       },
     }
   })
+  // A package with no character FBX may still hold one in Unity's own format: build it from the meshes.
+  let built = null
+  if (!notes.hasCharacter()) {
+    const projectPaths = new Map([...pathnames].map(([guid, text]) => [guid, text.split(/\r?\n/, 1)[0].trim().replace(/\\/g, '/')]))
+    const rel = planner.add(path.basename(archivePath).replace(/\.unitypackage(\.gz)?$/i, '') + '.glb', 0)
+    const readEntries = wanted => readTar(archivePath, entry => {
+      const role = entry.isFile ? roleOf(entry.name) : null
+      return role?.role === 'asset' ? wanted(role.guid, entry.size) : null
+    })
+    const model = rel && await buildModel({ readEntries, projectPaths, destDir, file: rel })
+    if (model) {
+      built = { ...model, rel }
+      files++
+    }
+  }
+  notes.save(destDir, built)
   onProgress({ files, bytes, total: plan.size })
   return { files, bytes, skipped }
 }
 
-module.exports = { extractUnityPackage, WANTED }
+module.exports = { extractUnityPackage, extractUnityNotes, WANTED }

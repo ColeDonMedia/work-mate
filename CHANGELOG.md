@@ -1,5 +1,30 @@
 # Changelog
-## 0.2.6 (2026-12-20)
+## 0.3.0 (2026-12-25)
+- Livelier built-in motions: faces that match the move, hands and head that follow through, knees that bounce and a small hop in Cheer, and smoother movement. Cheer and Stretch keep the arms clear of the face. Every move now has a natural hand shape with the thumb tucked in, and there is a new Jump move.
+- Security: an imported settings file can no longer point a saved AI key at a new address, and invisible or text-reordering characters are written out on the approval card.
+- MMD models (`.pmx`) can be opened, listed in the gallery, and made into a VRM with **Make ready to use**. Toon shading, outlines, "add" shine pictures, helper bones that partly follow a body bone (none of the tried files had one that needed it; wrist-twist and both-eyes helpers are not converted) and the physics shapes and swing settings are carried into the VRM as their nearest VRM features; multiply shine, IK and MMD's physics engine are not. Outlines keep their thickness on screen. Checked on screen with one real model; a model converted before this must be converted again (f4c3be5, c5a61d4).
+- A Unity package inside a zip or rar is now opened too. Before, it was left out.
+- Effects over the character (sun button, Effect): Sparkles, Hearts, Snow, Petals or Fireflies. Off by default, kept by each character window (it stays when you load another model there), clicks pass through, hidden while Motion is off or Windows asks for less animation. Not included in saved screenshots.
+- Six more built-in motions for 3D characters: Bow, Clap, Shrug, Think, Look around and Dance. Random moves use them too.
+- MP4 videos can be opened and play as silent loops, like WebM. They have no transparency, so they show as a rectangle.
+- A new Quality level, Maximum: keeps textures up to 4096 pixels and draws a sharper picture. It uses much more memory.
+- Lighting for 3D characters (sun button, Look panel): a style (Standard, Butterfly, Loop, Rembrandt, Split, Rim light, From below), strength, rim light, and a colour for each of the three lights. Remembered for each character. Standard at 100% is the same as before; lower Strength if a pale character looks all white. Tried on one real converted avatar.
+- Unity packages built from their own meshes: hair, tails and clothing that move in Unity (PhysBones) now move the same parts here, instead of guessing from bone names. Body collision is kept only where Unity had colliders; Unity's own collider shapes are not copied. Such a package (one with no FBX character) unpacked by an earlier version is built again when added, and the older copy stays in the gallery too. Tried on one real package. FBX packages still guess from names.
+- Memory no longer keeps growing when switching characters, mainly Live2D ones (9e19298).
+- A picture or video dropped together with a folder or archive is kept; before, it vanished without a message (67295b2).
+- The top buttons stay on screen in the smallest window; before, Close was cut off with a character loaded (eaed141).
+- Unity packages that hold no FBX, only Unity's own mesh files, can now become a character (b27e5ab). Tried on one real package; compressed meshes and meshes with invalid indices are refused.
+- A damaged model file now says it may be damaged, and to download it again, instead of showing a program error (f5a0625, 37b26d9). The message stays visible in the smallest window.
+- Models in very long folder paths (260+ characters) now load instead of showing "Network error." (1a9a634).
+- Unity packages ending in .unitypackage.gz can now be dropped or opened (5fc2639).
+- Unity packages: small prop models that belong to shaders are no longer added to the gallery (5fc2639).
+- Live2D: a model with a file missing now says which file, instead of a vague loading error (5fc2639).
+- Live2D: large models (more than 64 mask groups) no longer fail to load (079a46b).
+- Parts list: right-click a 3D character, Parts, and tick the pieces to show. The choice is remembered per character. "Show all parts" and "Original outfit" (the maker's own selection).
+- Unity packages: pieces the maker had switched off start unticked.
+- Unity packages: shadow colour, outline and glow are copied from MToon, lilToon and Unity Toon Shader materials. It looks closer to Unity, not identical; outline masks and other extras are not copied. Only tried on an invented package.
+- Unity packages: an FBX character that Unity set up as a person is made into a VRM on its own, with no button press. Unity's bone notes (.fbx.meta) and material notes (.mat: picture, colour, cut-out, two-sided) are used; TGA pictures are now read. Clothing files are skipped; what cannot be finished is counted once in the gallery. Checked on a real launch with an invented package (test/e2e/unity-package.mjs); not tried on a real avatar package.
+## 0.2.6 (2026-12-20, 417a8b9)
 - Security: Work Mate no longer starts a frostcap-mcp.exe found in Downloads; the approval card now shows every argument the tool declares (undeclared ones are dropped, and a request too long to show is refused rather than cut short); a saved cloud-service address in an imported settings file can no longer redirect that service's key; installer file names are checked. Two dev-tool packages with known flaws (cross-spawn, gh-pages) are upgraded.
 - Ask box: it now remembers the chat (last six back-and-forths, in memory only, never saved) with a New chat button; you can drop a text, Markdown, CSV, JSON or code file onto the box (up to 12,000 characters; PDFs and images are not supported). Answers can set the character's face (happy, calm, surprised) from a mood tag the AI starts with, or from the words when it forgets.
 - Connect tab: eight ready-made personalities (Cheerful, Calm, Sarcastic, Pirate, Coach, Gentle, Playful, Scholar); local AI programs llama.cpp, Jan and KoboldCpp join Ollama and LM Studio (no key needed); a Find installed models button lists what a local program has.

@@ -80,3 +80,16 @@ test('moods a model lacks are mixed from its mouth and eye shapes, and its own s
   assert.deepEqual(synthesizeMoods(own, mapExpressions(own)), {})
   assert.deepEqual(synthesizeMoods(['Head_Mth_A'], mapExpressions(['Head_Mth_A'])), {})
 })
+
+test('chains a package names are followed by bone name and cut at humanoid or missing bones', async () => {
+  const { namedChains } = await import('../src/vrm-springs.mjs')
+  const bones = rig([['Head', null], ['Tail.1', 'Head'], ['Tail2', 'Tail.1'], ['Tail3', 'Tail2'], ['Loose', 'Head'], ['Loose2', 'Loose']])
+  bones[1] = { ...bones[1], name: 'Tail1', original: 'Tail.1' } // the loader takes the dot out of a name
+  const settings = { stiffness: 1, dragForce: 0.4, gravityPower: 0, up: false, hitRadius: 0.01, collide: true }
+  const chains = namedChains(bones, [
+    { joints: ['Head', 'Tail.1', 'Tail2', 'Tail3'], ...settings },
+    { joints: ['Loose', 'Gone', 'Loose2'], ...settings },
+  ], [0])
+  assert.deepEqual(chains.map(chain => chain.joints), [[1, 2, 3]])
+  assert.deepEqual(chains[0].settings, { stiffness: 1, dragForce: 0.4, gravityPower: 0 })
+})
