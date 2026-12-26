@@ -855,5 +855,16 @@
  "Snow": "눈",
  "Petals": "꽃잎",
  "Fireflies": "반딧불이",
- "Effects show only while motion is on, both here and in Windows.": "효과는 여기와 Windows 모두에서 움직임이 켜져 있을 때만 표시됩니다."
+ "Effects show only while motion is on, both here and in Windows.": "효과는 여기와 Windows 모두에서 움직임이 켜져 있을 때만 표시됩니다.",
+  "Check for updates": "업데이트 확인",
+  "Update automatically": "자동으로 업데이트",
+  "Restart to update to {version}": "다시 시작하여 {version}(으)로 업데이트",
+  "Version {version} is ready. Restart Work Mate from the tray menu to update.": "버전 {version}이(가) 준비되었습니다. 업데이트하려면 트레이 메뉴에서 Work Mate를 다시 시작하세요.",
+  "Version {version} is available.": "버전 {version}을(를) 사용할 수 있습니다.",
+  "Could not check for updates. Check your connection and try again.": "업데이트를 확인할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
+  "Could not download the update. Try again later.": "업데이트를 다운로드할 수 없습니다. 나중에 다시 시도하세요.",
+  "Work Mate is up to date.": "Work Mate는 최신 상태입니다.",
+  "Open the download page": "다운로드 페이지 열기",
+  "Restart now": "지금 다시 시작",
+  "Later": "나중에"
 }

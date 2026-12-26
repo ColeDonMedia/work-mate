@@ -13,6 +13,8 @@ import { imageColumn, mmdToon, rampFromColumn } from './pmx-look.mjs'
 import { colliderBodies, fitChains } from './pmx-physics.mjs'
 
 const LIMITS = { vertices: 2000000, indices: 12000000, textures: 2000, materials: 500, bones: 4000, morphs: 2000, offsets: 4000000, other: 20000, text: 1 << 20 }
+// Group face shapes add up other shapes' points; without a cap on the total, a small file could ask for billions.
+const MAX_SHAPE_WORK = 8000000
 export const MMD_UNIT = 0.08 // metres per MMD unit
 
 export class UnreadablePmx extends Error {}
@@ -470,15 +472,18 @@ function sampleAlpha(image, uvs, indices) {
 // ---- three.js ----
 
 // The face shapes a VRM can use; the hundred or so others in an MMD model would only take memory.
-function usedMorphs(morphs) {
+export function usedMorphs(morphs) {
   const names = morphs.filter(morph => morph.type === 0 || morph.type === 1).map(morph => morph.name)
   const expressions = mapExpressions(names)
   const wanted = new Set([...Object.values(expressions).flat(), ...Object.values(synthesizeMoods(names, expressions)).flat().map(([name]) => name)])
   const out = []
+  let work = 0
   for (const morph of morphs) {
-    if (!wanted.has(morph.name)) continue
+    if (!wanted.delete(morph.name)) continue // the first shape of a name; a copy would add nothing
     const offsets = new Map()
     const add = (vertices, weight) => {
+      work += (vertices?.length ?? 0) + 1
+      if (work > MAX_SHAPE_WORK) bad('its face shapes are too large')
       for (const [v, x, y, z] of vertices ?? []) {
         const sum = offsets.get(v) ?? [0, 0, 0]
         sum[0] += x * weight; sum[1] += y * weight; sum[2] += z * weight
@@ -490,6 +495,12 @@ function usedMorphs(morphs) {
     if (offsets.size) out.push({ name: morph.name, offsets })
   }
   return out
+}
+
+// The vertices a material and a face shape have in common, walking the smaller of the two: a model may have hundreds of each.
+function* shared(local, offsets) {
+  if (local.size < offsets.size) { for (const [v, n] of local) { const offset = offsets.get(v); if (offset) yield [n, offset] } }
+  else for (const [v, offset] of offsets) { const n = local.get(v); if (n !== undefined) yield [n, offset] }
 }
 
 // `loadTexture(path)` -> Promise of a three.js Texture, or null.
@@ -548,12 +559,12 @@ export async function buildPMX(data, loadTexture) {
     geometry.setAttribute('uv', take(ready.uvs, 2))
     geometry.setAttribute('skinIndex', take(ready.skinIndex, 4))
     geometry.setAttribute('skinWeight', take(ready.skinWeight, 4))
-    const shapes = morphs.filter(morph => [...morph.offsets.keys()].some(v => local.has(v)))
+    const shapes = morphs.filter(morph => !shared(local, morph.offsets).next().done)
     if (shapes.length) {
       geometry.morphTargetsRelative = true
       geometry.morphAttributes.position = shapes.map(morph => {
         const out = new Float32Array(local.size * 3)
-        for (const [v, offset] of morph.offsets) { const n = local.get(v); if (n !== undefined) out.set(offset, n * 3) }
+        for (const [n, offset] of shared(local, morph.offsets)) out.set(offset, n * 3)
         const attribute = new BufferAttribute(out, 3)
         attribute.name = morph.name
         return attribute

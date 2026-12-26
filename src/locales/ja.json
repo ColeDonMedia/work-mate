@@ -855,5 +855,16 @@
  "Snow": "雪",
  "Petals": "花びら",
  "Fireflies": "ホタル",
- "Effects show only while motion is on, both here and in Windows.": "エフェクトは、ここと Windows の両方で動きがオンのときだけ表示されます。"
+ "Effects show only while motion is on, both here and in Windows.": "エフェクトは、ここと Windows の両方で動きがオンのときだけ表示されます。",
+  "Check for updates": "更新を確認",
+  "Update automatically": "自動的に更新",
+  "Restart to update to {version}": "再起動して {version} に更新",
+  "Version {version} is ready. Restart Work Mate from the tray menu to update.": "バージョン {version} の準備ができました。更新するにはトレイメニューから Work Mate を再起動してください。",
+  "Version {version} is available.": "バージョン {version} を利用できます。",
+  "Could not check for updates. Check your connection and try again.": "更新を確認できませんでした。接続を確認して、もう一度お試しください。",
+  "Could not download the update. Try again later.": "更新をダウンロードできませんでした。しばらくしてからもう一度お試しください。",
+  "Work Mate is up to date.": "Work Mate は最新です。",
+  "Open the download page": "ダウンロードページを開く",
+  "Restart now": "今すぐ再起動",
+  "Later": "後で"
 }

@@ -917,5 +917,16 @@
  "Snow": "Neve",
  "Petals": "Petali",
  "Fireflies": "Lucciole",
- "Effects show only while motion is on, both here and in Windows.": "Gli effetti compaiono solo se il movimento è attivo, qui e in Windows."
+ "Effects show only while motion is on, both here and in Windows.": "Gli effetti compaiono solo se il movimento è attivo, qui e in Windows.",
+  "Check for updates": "Controlla aggiornamenti",
+  "Update automatically": "Aggiorna automaticamente",
+  "Restart to update to {version}": "Riavvia per aggiornare a {version}",
+  "Version {version} is ready. Restart Work Mate from the tray menu to update.": "La versione {version} è pronta. Riavvia Work Mate dal menu dell’area di notifica per aggiornare.",
+  "Version {version} is available.": "È disponibile la versione {version}.",
+  "Could not check for updates. Check your connection and try again.": "Impossibile controllare gli aggiornamenti. Controlla la connessione e riprova.",
+  "Could not download the update. Try again later.": "Impossibile scaricare l’aggiornamento. Riprova più tardi.",
+  "Work Mate is up to date.": "Work Mate è aggiornato.",
+  "Open the download page": "Apri la pagina di download",
+  "Restart now": "Riavvia ora",
+  "Later": "Più tardi"
 }

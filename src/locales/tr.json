@@ -886,5 +886,16 @@
  "Snow": "Kar",
  "Petals": "Taç yaprakları",
  "Fireflies": "Ateş böcekleri",
- "Effects show only while motion is on, both here and in Windows.": "Efektler yalnızca hareket hem burada hem de Windows’ta açıkken görünür."
+ "Effects show only while motion is on, both here and in Windows.": "Efektler yalnızca hareket hem burada hem de Windows’ta açıkken görünür.",
+  "Check for updates": "Güncellemeleri denetle",
+  "Update automatically": "Otomatik güncelle",
+  "Restart to update to {version}": "{version} sürümüne güncellemek için yeniden başlat",
+  "Version {version} is ready. Restart Work Mate from the tray menu to update.": "{version} sürümü hazır. Güncellemek için Work Mate’i tepsi menüsünden yeniden başlatın.",
+  "Version {version} is available.": "{version} sürümü kullanılabilir.",
+  "Could not check for updates. Check your connection and try again.": "Güncellemeler denetlenemedi. Bağlantınızı kontrol edip yeniden deneyin.",
+  "Could not download the update. Try again later.": "Güncelleme indirilemedi. Daha sonra yeniden deneyin.",
+  "Work Mate is up to date.": "Work Mate güncel.",
+  "Open the download page": "İndirme sayfasını aç",
+  "Restart now": "Şimdi yeniden başlat",
+  "Later": "Daha sonra"
 }

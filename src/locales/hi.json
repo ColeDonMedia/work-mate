@@ -886,5 +886,16 @@
  "Snow": "बर्फ़",
  "Petals": "पंखुड़ियाँ",
  "Fireflies": "जुगनू",
- "Effects show only while motion is on, both here and in Windows.": "प्रभाव तभी दिखते हैं जब गति यहाँ और Windows दोनों में चालू हो।"
+ "Effects show only while motion is on, both here and in Windows.": "प्रभाव तभी दिखते हैं जब गति यहाँ और Windows दोनों में चालू हो।",
+  "Check for updates": "अपडेट जाँचें",
+  "Update automatically": "अपने-आप अपडेट करें",
+  "Restart to update to {version}": "{version} पर अपडेट के लिए फिर से शुरू करें",
+  "Version {version} is ready. Restart Work Mate from the tray menu to update.": "संस्करण {version} तैयार है। अपडेट करने के लिए ट्रे मेनू से Work Mate फिर से शुरू करें।",
+  "Version {version} is available.": "संस्करण {version} उपलब्ध है।",
+  "Could not check for updates. Check your connection and try again.": "अपडेट जाँचे नहीं जा सके। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "Could not download the update. Try again later.": "अपडेट डाउनलोड नहीं हो सका। बाद में फिर कोशिश करें।",
+  "Work Mate is up to date.": "Work Mate अप-टू-डेट है।",
+  "Open the download page": "डाउनलोड पेज खोलें",
+  "Restart now": "अभी फिर से शुरू करें",
+  "Later": "बाद में"
 }

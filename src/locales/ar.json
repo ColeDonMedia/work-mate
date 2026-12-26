@@ -1010,5 +1010,16 @@
  "Snow": "ثلج",
  "Petals": "بتلات",
  "Fireflies": "يراعات",
- "Effects show only while motion is on, both here and in Windows.": "تظهر التأثيرات فقط عندما تكون الحركة مفعّلة، هنا وفي Windows."
+ "Effects show only while motion is on, both here and in Windows.": "تظهر التأثيرات فقط عندما تكون الحركة مفعّلة، هنا وفي Windows.",
+  "Check for updates": "التحقق من التحديثات",
+  "Update automatically": "التحديث تلقائيًا",
+  "Restart to update to {version}": "إعادة التشغيل للتحديث إلى {version}",
+  "Version {version} is ready. Restart Work Mate from the tray menu to update.": "الإصدار {version} جاهز. أعد تشغيل Work Mate من قائمة علبة النظام للتحديث.",
+  "Version {version} is available.": "الإصدار {version} متاح.",
+  "Could not check for updates. Check your connection and try again.": "تعذّر التحقق من التحديثات. تحقّق من اتصالك وحاول مرة أخرى.",
+  "Could not download the update. Try again later.": "تعذّر تنزيل التحديث. حاول مرة أخرى لاحقًا.",
+  "Work Mate is up to date.": "Work Mate محدَّث.",
+  "Open the download page": "فتح صفحة التنزيل",
+  "Restart now": "إعادة التشغيل الآن",
+  "Later": "لاحقًا"
 }

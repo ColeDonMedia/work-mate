@@ -1,4 +1,9 @@
 # Changelog
+## 0.3.1 (2026-12-26)
+- Work Mate now updates itself from new GitHub releases: it checks after start and once a day, downloads the new version, and switches when you choose **Restart to update** in the tray menu. Turn it off with **Update automatically**. Version 0.3.0 cannot do this, so download 0.3.1 by hand once.
+- A damaged or hostile `.pmx` can no longer freeze the app, and Unity packages now have size limits.
+- Fixed a rare case where the settings backup was not yet written when the app started.
+- Updated two build tools with known low-risk flaws.
 ## 0.3.0 (2026-12-25)
 - Livelier built-in motions: faces that match the move, hands and head that follow through, knees that bounce and a small hop in Cheer, and smoother movement. Cheer and Stretch keep the arms clear of the face. Every move now has a natural hand shape with the thumb tucked in, and there is a new Jump move.
 - Security: an imported settings file can no longer point a saved AI key at a new address, and invisible or text-reordering characters are written out on the approval card.

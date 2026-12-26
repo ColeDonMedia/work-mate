@@ -12,6 +12,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { buildNumber, launcherScript } from './launcher.mjs'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 if (process.platform !== 'win32') throw new Error('IExpress exists only on Windows.')
@@ -29,24 +30,8 @@ if (made.status !== 0) throw new Error('Could not make the zip')
 
 // The folder name carries the zip's hash, so a new build never reuses an older unpacked copy.
 const id = createHash('sha256').update(readFileSync(zip)).digest('hex').slice(0, 12)
-const launcher = [
-  '@echo off',
-  'setlocal',
-  `set "DEST=%LOCALAPPDATA%\\WorkMate\\app-${id}"`,
-  'if not exist "%DEST%\\.complete" (',
-  '  mkdir "%DEST%" 2>nul',
-  `  "%SystemRoot%\\System32\\tar.exe" -xf "%~dp0WorkMate.zip" -C "%DEST%" --strip-components=1 || exit /b 1`,
-  // Electron refuses to start when the folder's inherited ACL names an app-container (packaged app) but not ALL APPLICATION
-  // PACKAGES, which some PCs have under %LOCALAPPDATA%. Granting that read access (S-1-15-2-1) to the unpacked copy fixes it.
-  '  "%SystemRoot%\\System32\\icacls.exe" "%DEST%" /grant "*S-1-15-2-1:(OI)(CI)RX" /T /Q >nul 2>&1',
-  '  echo done> "%DEST%\\.complete"',
-  ')',
-  'start "" "%DEST%\\WorkMate.exe"',
-  // Older builds' folders: renaming a folder fails while any file in it is open, so a copy that is still running is skipped
-  // and never half-deleted. Only app-* folders inside WorkMate's own folder are touched.
-  `for /d %%D in ("%LOCALAPPDATA%\\WorkMate\\app-*") do if /i not "%%~nxD"=="app-${id}" ren "%%D" "%%~nxD.del" 2>nul && rd /s /q "%%D.del" 2>nul`,
-  '',
-].join('\r\n')
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+const launcher = launcherScript(id, buildNumber(version))
 writeFileSync(join(work, 'launch.cmd'), launcher)
 
 const target = join(process.cwd(), 'release', 'WorkMate-single.exe')

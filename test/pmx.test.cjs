@@ -286,3 +286,23 @@ test('solid bodies become shapes the strands rest against, unless masked off or 
   assert.ok(Math.abs(springs[0].joints[0].hitRadius - 0.2 * MMD_UNIT) < 1e-6)
   assert.ok(vrm.springBoneManager.joints.size > 0)
 })
+
+test('face shape groups that would add up billions of points are refused', async () => {
+  const { usedMorphs, UnreadablePmx } = await load()
+  const points = { name: 'x', type: 1, vertices: Array(10000).fill([0, 0, 0, 0]) }
+  const blink = { name: 'まばたき', type: 0, group: Array(10000).fill([1, 1]) }
+  assert.throws(() => usedMorphs([blink, points]), UnreadablePmx)
+})
+
+test('copies of a face shape name are only built once', async () => {
+  const { usedMorphs } = await load()
+  const blink = { name: 'まばたき', type: 1, vertices: [[0, 1, 0, 0]] }
+  assert.equal(usedMorphs(Array(2000).fill(blink)).length, 1)
+})
+
+test('only so many solid parts are kept for the sway strands to rest against', async () => {
+  const { colliderBodies } = await import('../src/pmx-physics.mjs')
+  const { Vector3 } = await import('three')
+  const body = { bone: 0, mode: 0, group: 0, mask: 1, shape: 0, size: [1, 1, 1], position: [0, 0, 0], rotation: [0, 0, 0] }
+  assert.equal(colliderBodies(Array(20000).fill(body), [new Vector3()], [null], 0.08).length, 1000)
+})

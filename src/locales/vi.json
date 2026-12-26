@@ -855,5 +855,16 @@
  "Snow": "Tuyết",
  "Petals": "Cánh hoa",
  "Fireflies": "Đom đóm",
- "Effects show only while motion is on, both here and in Windows.": "Hiệu ứng chỉ hiện khi chuyển động được bật, ở đây và trong Windows."
+ "Effects show only while motion is on, both here and in Windows.": "Hiệu ứng chỉ hiện khi chuyển động được bật, ở đây và trong Windows.",
+  "Check for updates": "Kiểm tra cập nhật",
+  "Update automatically": "Tự động cập nhật",
+  "Restart to update to {version}": "Khởi động lại để cập nhật lên {version}",
+  "Version {version} is ready. Restart Work Mate from the tray menu to update.": "Phiên bản {version} đã sẵn sàng. Khởi động lại Work Mate từ menu khay hệ thống để cập nhật.",
+  "Version {version} is available.": "Đã có phiên bản {version}.",
+  "Could not check for updates. Check your connection and try again.": "Không kiểm tra được bản cập nhật. Hãy kiểm tra kết nối rồi thử lại.",
+  "Could not download the update. Try again later.": "Không tải được bản cập nhật. Hãy thử lại sau.",
+  "Work Mate is up to date.": "Work Mate đã ở phiên bản mới nhất.",
+  "Open the download page": "Mở trang tải xuống",
+  "Restart now": "Khởi động lại ngay",
+  "Later": "Để sau"
 }

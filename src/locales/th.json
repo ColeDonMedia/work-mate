@@ -855,5 +855,16 @@
  "Snow": "หิมะ",
  "Petals": "กลีบดอกไม้",
  "Fireflies": "หิ่งห้อย",
- "Effects show only while motion is on, both here and in Windows.": "เอฟเฟกต์จะแสดงเมื่อเปิดการเคลื่อนไหวทั้งที่นี่และใน Windows เท่านั้น"
+ "Effects show only while motion is on, both here and in Windows.": "เอฟเฟกต์จะแสดงเมื่อเปิดการเคลื่อนไหวทั้งที่นี่และใน Windows เท่านั้น",
+  "Check for updates": "ตรวจหาอัปเดต",
+  "Update automatically": "อัปเดตอัตโนมัติ",
+  "Restart to update to {version}": "รีสตาร์ตเพื่ออัปเดตเป็น {version}",
+  "Version {version} is ready. Restart Work Mate from the tray menu to update.": "เวอร์ชัน {version} พร้อมแล้ว รีสตาร์ต Work Mate จากเมนูในถาดระบบเพื่ออัปเดต",
+  "Version {version} is available.": "มีเวอร์ชัน {version} ให้ใช้แล้ว",
+  "Could not check for updates. Check your connection and try again.": "ตรวจหาอัปเดตไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+  "Could not download the update. Try again later.": "ดาวน์โหลดอัปเดตไม่ได้ ลองอีกครั้งในภายหลัง",
+  "Work Mate is up to date.": "Work Mate เป็นเวอร์ชันล่าสุดแล้ว",
+  "Open the download page": "เปิดหน้าดาวน์โหลด",
+  "Restart now": "รีสตาร์ตตอนนี้",
+  "Later": "ภายหลัง"
 }

@@ -42,7 +42,7 @@ function createSettings(path, { version } = {}) {
       const parsed = (() => { try { return asObject(JSON.parse(text)) } catch { return null } })()
       if (parsed) {
         values = parsed
-        copyFile(path, path + '.bak').catch(() => {})
+        await copyFile(path, path + '.bak').catch(() => {}) // done before anyone can save over the file
         return values
       }
       const kept = path + '.damaged-' + new Date().toISOString().replace(/[:.]/g, '-')

@@ -30,10 +30,14 @@ function distance(point, { start, end }) {
   return point.distanceTo(start.clone().addScaledVector(along, t))
 }
 
+// Every swaying strand is checked against every solid part, so a hostile file must not have thousands. Real models have dozens.
+const MAX_SOLIDS = 1000
+
 // The bodies that follow their bone are the model's solid parts. -> [{ bone, group, mask, solid, shape }] (offsets from the bone)
 export function colliderBodies(rigidBodies, bonePositions, turns, unit) {
   const out = []
   for (const body of rigidBodies) {
+    if (out.length === MAX_SOLIDS) break
     if (body.mode !== 0 || body.bone < 0 || body.bone >= bonePositions.length) continue
     const s = solid(body, unit, turns[body.bone])
     if (!(s.radius > 0.001)) continue

@@ -948,5 +948,16 @@
  "Snow": "Снег",
  "Petals": "Лепестки",
  "Fireflies": "Светлячки",
- "Effects show only while motion is on, both here and in Windows.": "Эффекты видны только когда движение включено здесь и в Windows."
+ "Effects show only while motion is on, both here and in Windows.": "Эффекты видны только когда движение включено здесь и в Windows.",
+  "Check for updates": "Проверить обновления",
+  "Update automatically": "Обновлять автоматически",
+  "Restart to update to {version}": "Перезапустить и обновить до {version}",
+  "Version {version} is ready. Restart Work Mate from the tray menu to update.": "Версия {version} готова. Перезапустите Work Mate из меню в области уведомлений, чтобы обновить.",
+  "Version {version} is available.": "Доступна версия {version}.",
+  "Could not check for updates. Check your connection and try again.": "Не удалось проверить обновления. Проверьте подключение и повторите попытку.",
+  "Could not download the update. Try again later.": "Не удалось скачать обновление. Повторите попытку позже.",
+  "Work Mate is up to date.": "Установлена последняя версия Work Mate.",
+  "Open the download page": "Открыть страницу загрузки",
+  "Restart now": "Перезапустить сейчас",
+  "Later": "Позже"
 }

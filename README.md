@@ -13,7 +13,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-389AF5"></a>
   <img alt="Platform: Windows 10/11" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0752F1">
-  <img alt="Version: 0.3.0" src="https://img.shields.io/badge/version-0.3.0-4ED2FB">
+  <img alt="Version: 0.3.1" src="https://img.shields.io/badge/version-0.3.1-4ED2FB">
   <img alt="Languages: 20" src="https://img.shields.io/badge/languages-20-19C59A">
 </p>
 
@@ -24,7 +24,7 @@
   <a href="#license-and-sharing-a-build">License</a>
 </p>
 
-> **Version 0.3.0.** [**Download for Windows**](https://github.com/ColeDonMedia/work-mate/releases/latest/download/WorkMate-single.exe) (one .exe, 141 MB). It isn't code-signed, so Windows may warn you the first time.
+> **Version 0.3.1.** [**Download for Windows**](https://github.com/ColeDonMedia/work-mate/releases/latest/download/WorkMate-single.exe) (one .exe, 141 MB). It isn't code-signed, so Windows may warn you the first time.
 > Everything listed is implemented and covered by automated tests. Machine-made translations in 19 languages still need a native-speaker review. Only the Windows build has been run.
 
 ## Features
@@ -167,7 +167,11 @@ Work Mate links to two other apps by Cole Don Media. The Connect tab (under "Oth
 - **AI helper:** with an AI service connected, choose the Ask box mode **Do something in Tempo or Frostcap**. Work Mate can look things up in those apps on its own, for example "what did I track today?". Before it starts or stops a timer, records, cuts or exports anything, it shows what it wants to do and waits for you to press **Approve** or **Cancel**. Frostcap needs version 0.3.2 or newer (its AI connection is built in), and Tempo needs its AI assistants setting on. Frostcap's audio and window titles stay off limits for the helper.
 - Work Mate also writes a small `work-mate-status.json` file that other programs can read.
 
-Nothing goes over the internet except what you ask the AI service you chose to do.
+Apart from the update check below, nothing goes over the internet except what you ask for: the Download buttons, and the AI service you chose.
+
+## Updates
+
+The single exe keeps itself up to date (from version 0.3.1). Shortly after it starts, and then once a day, it asks GitHub whether there is a newer release. If there is, it downloads it, checks it against the checksum GitHub lists for that release, and adds **Restart to update** to the tray menu. It never restarts by itself. To stop this, untick **Update automatically** in the tray menu; **Check for updates** still works when you want it. A copy that is not the single exe (the plain folder) is only told about the new version and offered the download page. The check sends GitHub nothing about you or your files beyond what any web request shows, such as your IP address. The checksum catches a damaged or cut-off download; it cannot protect against someone taking over the GitHub account that publishes the releases.
 
 ## Build from source
 
@@ -183,7 +187,7 @@ Use Node.js 24 and npm. From this directory, run `npm ci`, then `npm start`. Bui
 
 Add `-- --zip` (for example `npm run package:win -- --zip`) to also write the folder as a `.zip` beside it. A build keeps only the English language pack of Electron's own text, because the app's own text is English only. That saves about 48 MB. There is no installer.
 
-**One file:** after `npm run package:win`, run `npm run package:win:single` to wrap that folder into `release/WorkMate-single.exe` with IExpress, which ships with Windows (nothing is downloaded). On the first run it unpacks about 140 MB into `%LOCALAPPDATA%\WorkMate\app-<id>` and starts the app (about 6 s); later runs start in about 2 s. A newer exe removes the older `app-*` folders it finds there (one still in use is skipped). The current folder stays until you delete it yourself to get the space back. The exe is not code-signed, so Windows SmartScreen may warn the first time.
+**One file:** after `npm run package:win`, run `npm run package:win:single` to wrap that folder into `release/WorkMate-single.exe` with IExpress, which ships with Windows (nothing is downloaded). On the first run it unpacks about 140 MB into `%LOCALAPPDATA%\WorkMate\app-<id>` and starts the app (about 6 s); later runs start in about 2 s. A newer exe removes the older `app-*` folders it finds there (one still in use is skipped). Opening an older exe again starts the newer version already unpacked, not the older one (from 0.3.1). The current folder stays until you delete it yourself to get the space back. The exe is not code-signed, so Windows SmartScreen may warn the first time.
 
 ## License and sharing a build
 

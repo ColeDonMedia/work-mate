@@ -855,5 +855,16 @@
  "Snow": "Salju",
  "Petals": "Kelopak",
  "Fireflies": "Kunang-kunang",
- "Effects show only while motion is on, both here and in Windows.": "Efek hanya tampil saat gerakan aktif, di sini dan di Windows."
+ "Effects show only while motion is on, both here and in Windows.": "Efek hanya tampil saat gerakan aktif, di sini dan di Windows.",
+  "Check for updates": "Periksa pembaruan",
+  "Update automatically": "Perbarui otomatis",
+  "Restart to update to {version}": "Mulai ulang untuk memperbarui ke {version}",
+  "Version {version} is ready. Restart Work Mate from the tray menu to update.": "Versi {version} sudah siap. Mulai ulang Work Mate dari menu baki untuk memperbarui.",
+  "Version {version} is available.": "Versi {version} tersedia.",
+  "Could not check for updates. Check your connection and try again.": "Tidak dapat memeriksa pembaruan. Periksa koneksi Anda lalu coba lagi.",
+  "Could not download the update. Try again later.": "Tidak dapat mengunduh pembaruan. Coba lagi nanti.",
+  "Work Mate is up to date.": "Work Mate sudah versi terbaru.",
+  "Open the download page": "Buka halaman unduhan",
+  "Restart now": "Mulai ulang sekarang",
+  "Later": "Nanti"
 }

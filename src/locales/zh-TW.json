@@ -855,5 +855,16 @@
  "Snow": "雪花",
  "Petals": "花瓣",
  "Fireflies": "螢火蟲",
- "Effects show only while motion is on, both here and in Windows.": "只有在此處和 Windows 中都開啟動態效果時才會顯示特效。"
+ "Effects show only while motion is on, both here and in Windows.": "只有在此處和 Windows 中都開啟動態效果時才會顯示特效。",
+  "Check for updates": "檢查更新",
+  "Update automatically": "自動更新",
+  "Restart to update to {version}": "重新啟動以更新到 {version}",
+  "Version {version} is ready. Restart Work Mate from the tray menu to update.": "版本 {version} 已準備好。請從系統匣選單重新啟動 Work Mate 進行更新。",
+  "Version {version} is available.": "版本 {version} 可用。",
+  "Could not check for updates. Check your connection and try again.": "無法檢查更新。請檢查網路連線後再試一次。",
+  "Could not download the update. Try again later.": "無法下載更新。請稍後再試。",
+  "Work Mate is up to date.": "Work Mate 已是最新版本。",
+  "Open the download page": "開啟下載頁面",
+  "Restart now": "立即重新啟動",
+  "Later": "稍後"
 }

@@ -2,7 +2,7 @@
 // server, so this stays on files and programs on this PC: Work Mate publishes a small status file they can read, can open Frostcap's
 // recordings folder, reads (never writes) Tempo's own data file to show today's tracked time, and talks to each app's own MCP program
 // (Tempo's `--mcp`, Frostcap's `frostcap-mcp`) to start or stop the timer and, for the AI helper, to use their tools.
-// Nothing here sends anything over the internet except the checked installer download.
+// Nothing here sends anything over the internet except the checked installer download (Work Mate's own updates are updater.cjs).
 const { join, basename } = require('node:path')
 const { readFile, writeFile, rename, stat } = require('node:fs/promises')
 const { createHash } = require('node:crypto')
@@ -13,7 +13,7 @@ const MAX_TEMPO_BYTES = 40 * 1024 * 1024
 const STATUS_EVERY_MS = 10000
 const MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024
 
-// Where each app's releases live. Only these two repositories are ever contacted, and only for a public release's installer.
+// Where each app's releases live. Only these two repositories are contacted from here, and only for a public release's installer.
 const SOURCES = {
   frostcap: { repo: 'ColeDonMedia/frostcap', asset: /^[\w.-]+_x64-setup\.exe$/i },
   tempo: { repo: 'ColeDonMedia/tempo-time-tracker', asset: /^Tempo-Setup-[\d.]+\.exe$/i },

@@ -1,7 +1,7 @@
 {
   "name": "mate-lite",
   "productName": "Work Mate",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A lightweight desktop avatar viewer",
   "private": true,
   "license": "MIT",
@@ -21,7 +21,7 @@
     "@pixiv/three-vrm": "3.5.5",
     "@pixiv/three-vrm-animation": "3.5.5",
     "electron": "45.4.1",
-    "esbuild": "0.27.4",
+    "esbuild": "0.28.2",
     "pixi-live2d-display": "0.4.0",
     "pixi.js": "6.5.10",
     "three": "0.187.0"
@@ -32,6 +32,7 @@
   },
   "overrides": {
     "cross-spawn": "^8.0.0",
-    "gh-pages": "^6.3.0"
+    "gh-pages": "^6.3.0",
+    "minimatch": "^11.0.10"
   }
 }

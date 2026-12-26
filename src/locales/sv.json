@@ -886,5 +886,16 @@
  "Snow": "Snö",
  "Petals": "Kronblad",
  "Fireflies": "Eldflugor",
- "Effects show only while motion is on, both here and in Windows.": "Effekter visas bara när rörelse är på, både här och i Windows."
+ "Effects show only while motion is on, both here and in Windows.": "Effekter visas bara när rörelse är på, både här och i Windows.",
+  "Check for updates": "Sök efter uppdateringar",
+  "Update automatically": "Uppdatera automatiskt",
+  "Restart to update to {version}": "Starta om för att uppdatera till {version}",
+  "Version {version} is ready. Restart Work Mate from the tray menu to update.": "Version {version} är klar. Starta om Work Mate från menyn i systemfältet för att uppdatera.",
+  "Version {version} is available.": "Version {version} finns tillgänglig.",
+  "Could not check for updates. Check your connection and try again.": "Det gick inte att söka efter uppdateringar. Kontrollera anslutningen och försök igen.",
+  "Could not download the update. Try again later.": "Det gick inte att hämta uppdateringen. Försök igen senare.",
+  "Work Mate is up to date.": "Work Mate är uppdaterat.",
+  "Open the download page": "Öppna hämtningssidan",
+  "Restart now": "Starta om nu",
+  "Later": "Senare"
 }

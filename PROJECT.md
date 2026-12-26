@@ -33,6 +33,8 @@ A small Windows desktop app that puts a character (VRM/GLB 3D, Live2D or a pictu
 TODO
 
 ## Decisions
+- 2026-12-26 — Updates use our own small updater, not a library: it checks GitHub releases, verifies the download against the asset's SHA-256, downloads by default (tray switch turns it off) and restarts only when the person picks it. Only the public single exe replaces itself; an older exe starts the newer unpacked version.
+- 2026-12-26 — Limits so a hostile file cannot freeze or fill the computer: `.pmx` 8 million face-shape steps and 1000 solid bodies; Unity packages 8 GiB unpacked, 100000 files, 512 MiB built model.
 - 2026-12-25 — `.pmx` is read by our own parser (`src/pmx.mjs`) into three.js and exported through the same VRM path as FBX. Sway is taken from the physics bones; breast bones are not swayed; `.pmx` is not auto-converted.
 - 2026-12-25 — MMD features are carried over as their nearest VRM 1.0 features (`pmx-look.mjs`: ramp to MToon shade, "add" sphere to matcap, outline; `pmx-physics.mjs`: solid bodies to spring colliders, per-bone spring values; partial helper bones to node constraints), with no MMD physics engine, so the VRM stays portable. IK and multiply shine are not converted; the direct `.pmx` view is unchanged.
 - Lighting moves the real 3D lights and materials, because a picture filter cannot bring back detail already clipped to white. It is saved per model file (the picture sliders stay per window), and the default equals the old lights. Cartoon-shaded models get a deeper shade per style and a rim glow drawn by the material, since a back lamp only washes them out.
@@ -85,7 +87,7 @@ TODO
 TODO
 
 ## Next steps
-0. Publish the unpushed work and release a new download (owner's go-ahead pending).
+0. Check the first real self-update when the release after 0.3.1 is published.
 1. Owner: installer decision, someone to review translations.
 2. Find why the window-tuning Camera checks fail.
 3. Try the Live2D Camera on a real model.

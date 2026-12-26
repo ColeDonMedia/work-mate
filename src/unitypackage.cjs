@@ -16,6 +16,8 @@ const WANTED = /\.(vrm|glb|gltf|bin|fbx|obj|mtl|dae|png|jpe?g|webp|bmp|tga|gif|p
 const BLOCK = 512
 const MAX_PATHNAME = 4096 // a pathname entry is a short line of text
 const MAX_META = 1024 * 1024 // a GNU long name or PAX header
+// gzip shrinks repeated bytes about a thousandfold, so what comes out of it needs its own caps.
+const PACKAGE_LIMITS = { maxTarBytes: 8 * 1024 * 1024 * 1024, maxAssets: 100000 }
 
 // ---- tar ----
 
@@ -63,7 +65,7 @@ function parsePax(data) {
 // Streams the tar inside a gzip file. `onEntry({ name, size, type, isFile })` is called for every entry and returns
 // null to skip its data, or a sink `{ write(chunk), end() }` that receives exactly `size` bytes. Cut-off or damaged
 // gzip or tar throws UnpackError('corrupt'). A sink still open when something fails is ended.
-async function readTar(archivePath, onEntry) {
+async function readTar(archivePath, onEntry, maxBytes = PACKAGE_LIMITS.maxTarBytes) {
   const input = fs.createReadStream(archivePath)
   const gunzip = zlib.createGunzip()
   input.on('error', error => gunzip.destroy(error))
@@ -130,8 +132,11 @@ async function readTar(archivePath, onEntry) {
     else mode = 'data'
   }
 
+  let unpacked = 0
   try {
     for await (const chunk of gunzip) {
+      unpacked += chunk.length
+      if (unpacked > maxBytes) throw new UnpackError('too_big', 'total')
       let pos = 0
       while (pos < chunk.length && mode !== 'done') {
         if (mode === 'header') {
@@ -238,7 +243,7 @@ function noteTaker(plan, pathnames) {
 
 // Pass 1 and the decision what to keep. -> { planner, merged, pathnames, plan: guid -> { rel, size }, links }
 async function planPackage({ archivePath, limits, maxPath, budgetBytes }) {
-  const merged = { ...LIMITS, ...limits }
+  const merged = { ...LIMITS, ...PACKAGE_LIMITS, ...limits }
   const planner = createPlanner({ limits: merged, maxPath: maxPath ?? merged.maxPathLength, budgetBytes })
 
   // pass 1: guid -> pathname, guid -> asset size
@@ -250,12 +255,14 @@ async function planPackage({ archivePath, limits, maxPath, budgetBytes }) {
     const role = entry.isFile ? roleOf(entry.name) : null
     if (!role || role.role === 'asset.meta') return null
     if (role.role === 'asset') {
+      if (!sizes.has(role.guid) && sizes.size >= merged.maxAssets) throw new UnpackError('too_many')
       if (!sizes.has(role.guid)) sizes.set(role.guid, entry.size)
       return null
     }
     if (entry.size > MAX_PATHNAME || pathnames.has(role.guid)) return null
+    if (pathnames.size >= merged.maxAssets) throw new UnpackError('too_many')
     return textSink(entry.size, text => pathnames.set(role.guid, text))
-  })
+  }, merged.maxTarBytes)
 
   // between the passes: decide what to keep
   const plan = new Map() // guid -> { rel, size }
@@ -339,9 +346,15 @@ async function extractUnityPackage({ archivePath, destDir, limits, maxPath, budg
       const role = entry.isFile ? roleOf(entry.name) : null
       return role?.role === 'asset' ? wanted(role.guid, entry.size) : null
     })
-    const model = rel && await buildModel({ readEntries, projectPaths, destDir, file: rel })
+    // The planner was told 0 bytes for it, so the real size is checked here, before it is written.
+    const checkSize = size => {
+      ensureSpace(destDir, size, merged)
+      if (planner.tally.totalBytes + size > budgetBytes) throw new UnpackError('budget')
+    }
+    const model = rel && await buildModel({ readEntries, projectPaths, destDir, file: rel, checkSize })
     if (model) {
       built = { ...model, rel }
+      bytes += fs.statSync(targetFor(destDir, rel)).size
       files++
     }
   }

@@ -886,5 +886,16 @@
  "Snow": "Sneeuw",
  "Petals": "Bloemblaadjes",
  "Fireflies": "Vuurvliegjes",
- "Effects show only while motion is on, both here and in Windows.": "Effecten verschijnen alleen als beweging aanstaat, hier en in Windows."
+ "Effects show only while motion is on, both here and in Windows.": "Effecten verschijnen alleen als beweging aanstaat, hier en in Windows.",
+  "Check for updates": "Controleren op updates",
+  "Update automatically": "Automatisch bijwerken",
+  "Restart to update to {version}": "Opnieuw starten om bij te werken naar {version}",
+  "Version {version} is ready. Restart Work Mate from the tray menu to update.": "Versie {version} staat klaar. Start Work Mate opnieuw via het menu in het systeemvak om bij te werken.",
+  "Version {version} is available.": "Versie {version} is beschikbaar.",
+  "Could not check for updates. Check your connection and try again.": "Kan niet op updates controleren. Controleer je verbinding en probeer het opnieuw.",
+  "Could not download the update. Try again later.": "Kan de update niet downloaden. Probeer het later opnieuw.",
+  "Work Mate is up to date.": "Work Mate is up-to-date.",
+  "Open the download page": "Downloadpagina openen",
+  "Restart now": "Nu opnieuw starten",
+  "Later": "Later"
 }

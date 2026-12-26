@@ -7,6 +7,7 @@ const path = require('node:path')
 const zlib = require('node:zlib')
 const { extractUnityPackage, extractUnityNotes, WANTED } = require('../src/unitypackage.cjs')
 const { UnpackError, LIMITS } = require('../src/unpack-core.cjs')
+const { MESH, PREFAB, meshText, prefabText } = require('./fixtures/unity-mesh.cjs')
 
 // One tar entry: a 512-byte header, the data, then padding to a whole block.
 function tarEntry(name, content = '', { type = '0', linkname = '' } = {}) {
@@ -310,5 +311,31 @@ test('Unity notes about bones and materials are saved beside the models, also fo
     assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), saved)
   } finally {
     box.done()
+  }
+})
+
+test('a package that unpacks to more than the stream cap, or lists too many assets, is refused', async () => {
+  const box = sandbox(tarOf([...asset('a1', 'Assets/a.png', Buffer.alloc(4096)), ...asset('b2', 'Assets/b.png', 'x')]))
+  try {
+    assert.equal(await codeOf(box.run({ limits: { ...LIMITS, maxTarBytes: 2048 } })), 'too_big')
+    assert.equal(await codeOf(box.run({ limits: { ...LIMITS, maxAssets: 1 } })), 'too_many')
+    assert.deepEqual(box.tree(), [])
+  } finally {
+    box.done()
+  }
+})
+
+test('the .glb built from Unity meshes counts against the space budget', async () => {
+  const tar = tarOf([...asset(PREFAB, 'Assets/Invented.prefab', prefabText()), ...asset(MESH, 'Assets/Mesh/Invented.asset', meshText())])
+  const roomy = sandbox(tar)
+  const tight = sandbox(tar)
+  try {
+    await roomy.run()
+    assert.ok(roomy.tree().some(file => file.includes('.glb:')), 'the package builds a .glb when there is room')
+    assert.equal(await codeOf(tight.run({ budgetBytes: 100 })), 'budget')
+    assert.ok(!tight.tree().some(file => file.includes('.glb:')))
+  } finally {
+    roomy.done()
+    tight.done()
   }
 })

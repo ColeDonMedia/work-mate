@@ -12,6 +12,8 @@ const LIMITS = {
   prefab: 32 * 1024 * 1024, prefabBytes: 128 * 1024 * 1024, prefabs: 40,
   mesh: 600 * 1024 * 1024, meshBytes: 1200 * 1024 * 1024,
   transforms: 8000, renderers: 400, vertices: 2000000, deltas: 12000000, bones: 4000,
+  // The built .glb. Index data is copied for every renderer and submesh, so the input limits alone do not bound it.
+  glbBytes: 512 * 1024 * 1024, accessors: 100000,
 }
 const MIN_BONES = 15 // a character; anything with fewer is a prop or a room
 
@@ -194,6 +196,7 @@ function glbBuilder() {
   const view = (array, target) => {
     const bytes = Buffer.from(array.buffer, array.byteOffset, array.byteLength)
     const pad = (4 - (length % 4)) % 4
+    if (length + pad + bytes.length > LIMITS.glbBytes || accessors.length >= LIMITS.accessors) throw new UnreadableMesh('too big')
     if (pad) { chunks.push(Buffer.alloc(pad)); length += pad }
     bufferViews.push({ buffer: 0, byteOffset: length, byteLength: bytes.length, ...(target && { target }) })
     chunks.push(bytes)
@@ -226,7 +229,8 @@ function glbBuilder() {
       accessors.push(accessor)
       return accessors.length - 1
     },
-    write(file, gltf) {
+    write(file, gltf, checkSize) {
+      checkSize(length)
       const tail = (4 - (length % 4)) % 4
       const json = Buffer.from(JSON.stringify({ ...gltf, accessors, bufferViews, buffers: [{ byteLength: length + tail }] }))
       const jsonPad = (4 - (json.length % 4)) % 4
@@ -331,7 +335,7 @@ function addGeometry(glb, mesh, renderer, jointOf, counters) {
 }
 
 // -> { hidden: names of switched-off pieces, materials: Map material name -> guid, physics: swaying chains by node name }
-function writeGlb(file, prefab, meshes, materialName) {
+function writeGlb(file, prefab, meshes, materialName, checkSize) {
   const glb = glbBuilder()
   // A chain that no mesh hangs on is left out. A part set to reach past its last bone gets one more bone, there.
   const found = physicsChains(prefab.physBones ?? [], prefab.transforms)
@@ -446,16 +450,17 @@ function writeGlb(file, prefab, meshes, materialName) {
       collide: bone.colliders > 0,
     }
   })
-  glb.write(file, { asset: { version: '2.0', generator: 'Work Mate' }, scene: 0, scenes: [{ nodes: roots }], nodes, meshes: gltfMeshes, skins, materials })
+  glb.write(file, { asset: { version: '2.0', generator: 'Work Mate' }, scene: 0, scenes: [{ nodes: roots }], nodes, meshes: gltfMeshes, skins, materials }, checkSize)
   return { hidden, materials: names, physics }
 }
 
 // ---- package ----
 
 // Reads the package twice more (prefabs, then only the meshes the chosen prefab draws) and writes `<destDir>/<file>`.
+// `checkSize(bytes)` throws when a file that large must not be written.
 // `readEntries(wanted)` streams the package: `wanted(guid, size)` returns a sink `{ write, end }` or null.
 // -> { hidden, materials: Map name -> guid, physics } or null when there is no character to build
-async function buildModel({ readEntries, projectPaths, destDir, file }) {
+async function buildModel({ readEntries, projectPaths, destDir, file, checkSize = () => {} }) {
   const prefabs = []
   let prefabBytes = 0
   await readEntries((guid, size) => {
@@ -496,7 +501,7 @@ async function buildModel({ readEntries, projectPaths, destDir, file }) {
     if (prefab.renderers.some(renderer => !renderer.hidden && !meshes.has(renderer.mesh))) return null
 
     fs.mkdirSync(destDir, { recursive: true })
-    return writeGlb(path.join(destDir, file), prefab, meshes, materialName)
+    return writeGlb(path.join(destDir, file), prefab, meshes, materialName, checkSize)
   } catch (error) {
     if (!(error instanceof UnreadableMesh)) throw error
     console.warn('unity model not built:', error.message)

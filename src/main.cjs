@@ -2,6 +2,7 @@ const { app, BrowserWindow, Tray, Menu, Notification, dialog, clipboard, ipcMain
 const { join, dirname, basename, resolve, relative, isAbsolute, sep, extname } = require('node:path')
 const { readFile, realpath, stat, mkdir, writeFile, rm, rename } = require('node:fs/promises')
 const { existsSync } = require('node:fs')
+const { execFile } = require('node:child_process')
 const { assetResponse } = require('./asset-response.cjs')
 const { pathToFileURL } = require('node:url')
 const { randomUUID, createHash } = require('node:crypto')
@@ -39,6 +40,7 @@ const { readGlbJson, describeVrmMeta, describeVrmParts, aboutDialog } = require(
 const { readParts, writeParts, moveParts } = require('./part-choices.cjs')
 const { readLighting, writeLighting } = require('./lighting.cjs')
 const { locateIn, relocateInList, relocateCharacters, describeNotFound } = require('./relocate.cjs')
+const { createAutoUpdate, createUpdater, installedCopy, moveStartEntry, PAGE: RELEASES_PAGE } = require('./updater.cjs')
 const {
   addToLibrary, removeFromLibrary, normalizeZoom, normalizePrefs, mergePrefs, SETTINGS_VERSION,
   restoreBounds, savedCharacters, charactersToSave, placeBeside,
@@ -67,6 +69,7 @@ let settings, thumbsDir
 let shelf = null // the avatar gallery window (see shelf.cjs), made at start-up
 let unpacker = null // unpacks the zip and rar files a person adds (see unpack.cjs), made at start-up
 const thumbName = path => createHash('sha1').update(path).digest('hex') + '.png'
+let autoUpdate = null // checks GitHub for a newer Work Mate (see updater.cjs); packaged builds only
 let tray, ignoreMouse = false, pinned = true, shortcutReady = false, coreScript, quitting = false, hiddenAll = false
 // Which part of a character window catches the mouse (see click-area.cjs); the same for every window.
 let clickArea = 'window'
@@ -431,6 +434,7 @@ function updateTray() {
       label: t('Start with Windows'), type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin,
       click: item => app.setLoginItemSettings({ openAtLogin: item.checked }),
     }] : []),
+    ...(autoUpdate?.menu() ?? []),
     { type: 'separator' },
     { label: t('Language'), submenu: i18n.languageMenu(languageSetting, setLanguageSetting) },
     { label: t('Reset settings…'), click: () => resetSettings() },
@@ -1195,6 +1199,8 @@ app.whenReady().then(async () => {
   handle('close-character', record => record.win.close())
   handle('quit', () => app.quit())
 
+  if (app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) startUpdates(userData)
+
   const icon = nativeImage.createFromPath(join(__dirname, 'tray.png'))
   try {
     tray = new Tray(icon)
@@ -1238,6 +1244,34 @@ app.whenReady().then(async () => {
     previous = createCharacter({ path: entry.path, bounds, zoom: entry.zoom, prefs: entry.prefs }).win.getBounds()
   }
 })
+
+// Looks for a newer release a little after start and once a day. Only the single exe's own unpacked copy replaces itself,
+// and not one built with motions of its owner's own, which the public release does not have.
+function startUpdates(userData) {
+  const localAppData = process.env.LOCALAPPDATA
+  const installed = installedCopy({ platform: process.platform, execPath: process.execPath, localAppData })
+    && !existsSync(join(__dirname, '..', 'motions'))
+  if (installed) {
+    const run = (file, args) => new Promise((done, fail) => execFile(join(process.env.SystemRoot, 'System32', file), args, { windowsHide: true },
+      (error, stdout) => error ? fail(error) : done(stdout)))
+    moveStartEntry({ run, execPath: process.execPath, localAppData }).catch(error => logError('start-with-windows', error?.message ?? error))
+    if (settings.get('workExtras')?.links === true) app.setAsDefaultProtocolClient('matelite')
+  }
+  autoUpdate = createAutoUpdate({
+    updater: createUpdater({ version: app.getVersion(), folder: join(userData, 'update') }),
+    installed, t, log: logError, refresh: updateTray,
+    automatic: () => settings.get('autoUpdate') !== false,
+    setAutomatic: on => { settings.update({ autoUpdate: on }); updateTray() },
+    notify: body => { if (Notification.isSupported()) new Notification({ title: 'Work Mate', body, silent: true }).show() },
+    tell: message => dialog.showMessageBox({ type: 'info', title: 'Work Mate', message }),
+    ask: async (message, yes, no) => (await dialog.showMessageBox({ type: 'question', title: 'Work Mate', message, buttons: [yes, no], defaultId: 0, cancelId: 1, noLink: true })).response === 0,
+    // Electron starts the new exe once this one has gone, so the two never fight over the single-instance lock.
+    restartInto: file => { app.relaunch({ execPath: file, args: [] }); app.quit() },
+    openPage: () => shell.openExternal(RELEASES_PAGE),
+  })
+  setTimeout(autoUpdate.automatic, 30000).unref()
+  setInterval(autoUpdate.automatic, 24 * 60 * 60 * 1000).unref()
+}
 
 app.on('window-all-closed', () => app.quit())
 app.on('will-quit', () => globalShortcut.unregisterAll())

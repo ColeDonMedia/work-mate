@@ -4,7 +4,7 @@
 // Checks, against the files that were really packed:
 //   - the app code, the window and tray icons, the unpack code and both archive readers (with unrar.wasm) are inside app.asar;
 //   - a share build has no Shapeweld clips anywhere (not in the asar, and the packed module finds none); a personal one has all 12;
-//   - nothing that is only for building or testing is packed (tests, scripts, assets, release, the license files, devDependencies);
+//   - nothing that is only for building or testing is packed (tests, scripts, assets, release, the license files, devDependencies, working notes);
 //   - the notices, the license texts, Electron's own LICENSE files and exactly one language pack (en-US) sit next to the exe;
 //   - every package that goes into the app has a license text listed in licenses/npm/INDEX.txt, and every listed file exists.
 // Not covered: starting the app (see unpack.mjs and smoke-packaged.mjs for that), Linux builds.
@@ -46,6 +46,8 @@ else check('a personal build has all 12 Shapeweld clips in the asar', clips.leng
 // The packager leaves empty scope folders such as node_modules/@electron behind, so a package only counts if a file is inside it.
 const buildOnly = ['/scripts', '/assets', '/release', '/build.mjs', '/package-lock.json', '/licenses', '/THIRD-PARTY-NOTICES.md']
 const devPackages = ['/node_modules/electron', '/node_modules/three', '/node_modules/esbuild', '/node_modules/@electron', '/node_modules/@pixi', '/node_modules/@pixiv']
+const notes = ['/.claude', '/CLAUDE.md', '/HANDOFF.md', '/PROJECT.md', '/DECISIONS.md', '/DESIGN.md', '/ROADMAP.md']
+buildOnly.push(...notes)
 const stray = [
   ...entries.filter(found => found.startsWith('/test') || buildOnly.some(entry => found === entry || found.startsWith(entry + '/'))),
   ...devPackages.filter(entry => entries.some(found => found.startsWith(entry + '/'))),
