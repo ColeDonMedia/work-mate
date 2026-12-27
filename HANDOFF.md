@@ -1,5 +1,5 @@
 # Handoff
-Covers-through: 9ff9826
+Covers-through: 75dd17a
 
 ## Done 2026-12-26 (release 0.3.2)
 - A version that cannot start no longer takes over (`scripts/launcher.mjs`, `markStarted` in `src/updater.cjs`).
