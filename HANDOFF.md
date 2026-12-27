@@ -1,6 +1,10 @@
 # Handoff
 Covers-through: 75dd17a
 
+## Done 2026-12-27 (version 0.3.3)
+- A character never drawn before has its shaders prepared before its first draw (`src/viewer.js`, `src/models.js`); a `.drawn` file beside the portrait records that it has been drawn (`src/main.cjs`).
+- 778 tests and the persistence check passed on the development copy.
+
 ## Done 2026-12-26 (release 0.3.2)
 - A version that cannot start no longer takes over (`scripts/launcher.mjs`, `markStarted` in `src/updater.cjs`).
 - The installed app works from `%LOCALAPPDATA%\WorkMate`, so it can start Windows programs after a reopen.

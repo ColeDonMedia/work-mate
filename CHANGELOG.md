@@ -1,4 +1,7 @@
 # Changelog
+## 0.3.3 (2026-12-27)
+- A character you pick for the first time now appears about 0.4 to 0.8 seconds sooner (measured on two VRM models on one PC). Going back to a character used before takes the same time as before, except once right after updating: each one is prepared one more time, so a large one may take about half a second longer that one time.
+
 ## 0.3.2 (2026-12-26)
 - A new version that cannot start no longer takes over: it is used only once it has started properly, and the previous one is kept until then. This also protects people updating from 0.3.1. A copy whose program file has gone (removed by antivirus, say) is unpacked again.
 - Fixed: after reopening the single exe, the installed copy could no longer start other Windows programs (seen as **Start with Windows** not being moved to the new version).

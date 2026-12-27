@@ -441,6 +441,9 @@ export async function load3D(url, requireVrm, { textureCap = 1024, antialias = f
         const edge = headAt.clone().setY(headAt.y + size / 2 + size * 0.6).project(camera)
         return regionFromHead(u, v, { u: (middle.x + 1) / 2, v: (1 - middle.y) / 2, radius: Math.abs(edge.y - middle.y) / 2 }, width / height)
       },
+      // Compiles the shaders side by side before the first picture. The time limit is for a lost graphics context, where
+      // three.js would wait for them for good.
+      prepare: async () => Promise.race([renderer.compileAsync(scene, camera), new Promise(done => setTimeout(done, 5000))]),
       draw(seconds, nextWidth, nextHeight) {
         const resized = width !== nextWidth || height !== nextHeight
         if (resized || !placed) {

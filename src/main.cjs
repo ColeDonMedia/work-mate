@@ -506,8 +506,13 @@ async function registerAsset(record, file, isAvatar, root = null) {
   record.ids.add(id)
   if (isAvatar) avatarPaths.set(id, path)
   const rel = relative(top, path).split(sep).map(encodeURIComponent).join('/')
-  return { id, name, url: base + '/avatar/' + id + '/' + rel, dirUrl: base + '/avatar/' + id + '/' }
+  // Its shaders are very likely in the graphics cache if it has been drawn before. A portrait is no proof: the gallery makes some without drawing.
+  const seen = isAvatar && existsSync(drawnMark(path))
+  return { id, name, seen, url: base + '/avatar/' + id + '/' + rel, dirUrl: base + '/avatar/' + id + '/' }
 }
+
+// An empty file beside the portraits, written once a window has drawn the model.
+const drawnMark = path => join(thumbsDir, thumbName(path) + '.drawn')
 
 function releaseAsset(record, id) {
   if (!record.ids.delete(id)) return
@@ -527,6 +532,7 @@ function applyRelocation(from, to) {
   if (Array.isArray(settings.get('characters'))) update.characters = relocateCharacters(settings.get('characters'), from, to)
   settings.update(update)
   rename(join(thumbsDir, thumbName(from)), join(thumbsDir, thumbName(to))).catch(() => {})
+  rename(drawnMark(from), drawnMark(to)).catch(() => {})
   for (const record of characters.values()) {
     if (record.path === from) record.path = to
     if (record.startPath === from) record.startPath = to
@@ -804,6 +810,7 @@ app.whenReady().then(async () => {
     if (typeof path !== 'string' || !path) return
     settings.update({ library: removeFromLibrary(settings.get('library'), [path]) })
     rm(join(thumbsDir, thumbName(path)), { force: true }).catch(() => {})
+    rm(drawnMark(path), { force: true }).catch(() => {})
     if (record.startPath === path) record.startPath = null
     if (record.missingPath === path) record.missingPath = null
     if (record.path === path) { record.path = null; titleWindow(record) }
@@ -840,7 +847,9 @@ app.whenReady().then(async () => {
     settings.update({ library: removeFromLibrary(settings.get('library'), paths) })
     // Thumbnails are this app's own cache, so they go with the entry.
     for (const path of Array.isArray(paths) ? paths : []) {
-      if (typeof path === 'string') rm(join(thumbsDir, thumbName(path)), { force: true }).catch(() => {})
+      if (typeof path !== 'string') continue
+      rm(join(thumbsDir, thumbName(path)), { force: true }).catch(() => {})
+      rm(drawnMark(path), { force: true }).catch(() => {})
     }
     shelf?.refresh()
   })
@@ -851,6 +860,7 @@ app.whenReady().then(async () => {
     if (!path || !match) return
     await mkdir(thumbsDir, { recursive: true })
     await writeFile(join(thumbsDir, thumbName(path)), Buffer.from(match[1], 'base64'))
+    await writeFile(drawnMark(path), '')
     shelf?.refresh()
   })
   handle('get-prefs', record => record.prefs)

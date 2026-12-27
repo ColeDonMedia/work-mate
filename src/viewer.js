@@ -604,6 +604,9 @@ async function useAvatar(next) {
   candidate.applyParts?.(await window.mate.getParts(next.id).catch(() => null))
   const nextLighting = normalizeLighting(await window.mate.getLighting(next.id).catch(() => null))
   candidate.setLighting?.(nextLighting)
+  // Only for a character never drawn before. With its shaders already cached, preparing them made a large model about
+  // half a second slower.
+  if (!next.seen) await candidate.prepare?.().catch(() => {}) // The first draw compiles whatever is left.
   if (candidate.draw) {
     try {
       drawAvatar(candidate, 0)
