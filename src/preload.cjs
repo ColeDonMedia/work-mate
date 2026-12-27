@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('mate', {
   hasCore: () => ipcRenderer.invoke('has-core'),
   openCorePage: () => ipcRenderer.invoke('open-core-page'),
   // Another window had the Cubism Core chosen, so a model waiting for it here can open.
+  started: () => ipcRenderer.invoke('started'),
   onCoreReady: callback => {
     ipcRenderer.on('core-ready', () => callback())
   },

@@ -40,7 +40,7 @@ const { readGlbJson, describeVrmMeta, describeVrmParts, aboutDialog } = require(
 const { readParts, writeParts, moveParts } = require('./part-choices.cjs')
 const { readLighting, writeLighting } = require('./lighting.cjs')
 const { locateIn, relocateInList, relocateCharacters, describeNotFound } = require('./relocate.cjs')
-const { createAutoUpdate, createUpdater, installedCopy, moveStartEntry, PAGE: RELEASES_PAGE } = require('./updater.cjs')
+const { createAutoUpdate, createUpdater, installedCopy, markStarted, moveStartEntry, PAGE: RELEASES_PAGE } = require('./updater.cjs')
 const {
   addToLibrary, removeFromLibrary, normalizeZoom, normalizePrefs, mergePrefs, SETTINGS_VERSION,
   restoreBounds, savedCharacters, charactersToSave, placeBeside,
@@ -69,6 +69,7 @@ let settings, thumbsDir
 let shelf = null // the avatar gallery window (see shelf.cjs), made at start-up
 let unpacker = null // unpacks the zip and rar files a person adds (see unpack.cjs), made at start-up
 const thumbName = path => createHash('sha1').update(path).digest('hex') + '.png'
+let onStarted = null // run once, when the first window's page reports that it is up (see startUpdates)
 let autoUpdate = null // checks GitHub for a newer Work Mate (see updater.cjs); packaged builds only
 let tray, ignoreMouse = false, pinned = true, shortcutReady = false, coreScript, quitting = false, hiddenAll = false
 // Which part of a character window catches the mouse (see click-area.cjs); the same for every window.
@@ -997,6 +998,7 @@ app.whenReady().then(async () => {
     for (const other of characters.values()) if (other !== record && !other.win.isDestroyed()) other.win.webContents.send('core-ready')
     return true
   })
+  handle('started', () => { onStarted?.(); onStarted = null })
   handle('has-core', () => !!coreScript)
   // The one address the app ever opens for the user here, fixed in this file: the page of the official Cubism SDK for Web.
   handle('open-core-page', () => shell.openExternal(CORE_PAGE).then(() => true, () => false))
@@ -1249,12 +1251,21 @@ app.whenReady().then(async () => {
 // and not one built with motions of its owner's own, which the public release does not have.
 function startUpdates(userData) {
   const localAppData = process.env.LOCALAPPDATA
-  const installed = installedCopy({ platform: process.platform, execPath: process.execPath, localAppData })
-    && !existsSync(join(__dirname, '..', 'motions'))
-  if (installed) {
+  const unpacked = installedCopy({ platform: process.platform, execPath: process.execPath, localAppData })
+  const installed = unpacked && !existsSync(join(__dirname, '..', 'motions'))
+  if (unpacked) {
+    // The single exe starts the app in a temporary folder that is removed afterwards, and starting any program from a folder
+    // that is gone fails (reg.exe ENOENT). So work from the folder above the app's own: a restarted copy inherits it, and
+    // Windows would not let an older version's folder be removed while anything is working inside it.
+    process.chdir(dirname(dirname(process.execPath)))
     const run = (file, args) => new Promise((done, fail) => execFile(join(process.env.SystemRoot, 'System32', file), args, { windowsHide: true },
       (error, stdout) => error ? fail(error) : done(stdout)))
-    moveStartEntry({ run, execPath: process.execPath, localAppData }).catch(error => logError('start-with-windows', error?.message ?? error))
+    // Only once a window is up: a version that fails at start must not take over Start with Windows or count as started.
+    // In this order, because the older folder the entry points to may be removed as soon as this one is recorded.
+    onStarted = async () => {
+      await moveStartEntry({ run, execPath: process.execPath, localAppData }).catch(error => logError('start-with-windows', error?.message ?? error))
+      await markStarted(dirname(process.execPath)).catch(error => logError('update', error?.message ?? error))
+    }
     if (settings.get('workExtras')?.links === true) app.setAsDefaultProtocolClient('matelite')
   }
   autoUpdate = createAutoUpdate({

@@ -1831,3 +1831,6 @@ openAvatar(async () => {
 })
 // Tell the user once if the saved settings had to be repaired.
 window.mate.getNotices().then(notices => { if (notices.length) say(notices.join(' '), 30000) }).catch(() => {})
+
+// Last, so that it is only reached when the whole page script has run (see onStarted in main.cjs).
+window.mate.started().catch(() => {})

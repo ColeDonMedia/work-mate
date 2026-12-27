@@ -1,7 +1,10 @@
 # Changelog
+## 0.3.2 (2026-12-26)
+- A new version that cannot start no longer takes over: it is used only once it has started properly, and the previous one is kept until then. This also protects people updating from 0.3.1. A copy whose program file has gone (removed by antivirus, say) is unpacked again.
+- Fixed: after reopening the single exe, the installed copy could no longer start other Windows programs (seen as **Start with Windows** not being moved to the new version).
 ## 0.3.1 (2026-12-26)
 - Work Mate now updates itself from new GitHub releases: it checks after start and once a day, downloads the new version, and switches when you choose **Restart to update** in the tray menu. Turn it off with **Update automatically**. Version 0.3.0 cannot do this, so download 0.3.1 by hand once.
-- A damaged or hostile `.pmx` can no longer freeze the app, and Unity packages now have size limits.
+- A damaged or hostile `.pmx` model is now limited much more tightly, and Unity packages have size limits.
 - Fixed a rare case where the settings backup was not yet written when the app started.
 - Updated two build tools with known low-risk flaws.
 ## 0.3.0 (2026-12-25)

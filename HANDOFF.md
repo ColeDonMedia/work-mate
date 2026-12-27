@@ -1,9 +1,15 @@
 # Handoff
 Covers-through: 9ff9826
 
+## Done 2026-12-26 (release 0.3.2)
+- A version that cannot start no longer takes over (`scripts/launcher.mjs`, `markStarted` in `src/updater.cjs`).
+- The installed app works from `%LOCALAPPDATA%\WorkMate`, so it can start Windows programs after a reopen.
+- Checked with throwaway single exes and a local server in place of GitHub: a good update and a broken update.
+- Not covered: a version that starts and later misbehaves (manual steps in README).
+
 ## Done 2026-12-26 (release 0.3.1)
 - Auto-update from GitHub releases (`src/updater.cjs`, `scripts/launcher.mjs`).
-- A crafted `.pmx` can no longer freeze the app; Unity packages have size limits; build-tool advisories fixed; settings backup is written before load returns.
+- A crafted `.pmx` model is now limited much more tightly; Unity packages have size limits; build-tool advisories fixed; settings backup is written before load returns.
 - Old-to-new update checked with two throwaway single exes and a local server in place of GitHub.
 - Release rule: the tag must equal the `package.json` version, or the updater loops.
 

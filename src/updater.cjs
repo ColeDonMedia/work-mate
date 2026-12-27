@@ -180,4 +180,9 @@ async function moveStartEntry({ run, execPath, localAppData }) {
   return moved
 }
 
-module.exports = { createAutoUpdate, createUpdater, installedCopy, moveStartEntry, newerThan, PAGE }
+// Records that this version started properly (see scripts/launcher.mjs). A folder already recorded has no .try.
+async function markStarted(folder) {
+  await rename(join(folder, '.try'), join(folder, '.build')).catch(error => { if (error.code !== 'ENOENT') throw error })
+}
+
+module.exports = { createAutoUpdate, createUpdater, installedCopy, markStarted, moveStartEntry, newerThan, PAGE }
